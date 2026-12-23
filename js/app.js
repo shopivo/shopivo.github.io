@@ -446,7 +446,7 @@
     bar.classList.toggle('fabbar', tab === 'home' || (tab === 'stock' && !selected.size)); bar.hidden = !html; bar.innerHTML = html;
   }
 
-  const preview = () => L.previewInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, allowZero: !!pendingOrder, dueStart: pendingOrder ? '' : undefined });
+  const preview = () => L.previewInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, allowZero: !!pendingOrder || String(invForm.paying == null ? '' : invForm.paying).trim() !== '', dueStart: pendingOrder ? '' : undefined });
 
   /* ---------- Home ---------- */
 
@@ -5618,7 +5618,7 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
           if (po) return resolveOrderCustomer(po).then((k) => { if (!k) return; invForm.client = k; const b = document.createElement('button'); b.dataset.act = 'make-invoice'; b.dataset.go = '1'; document.body.appendChild(b); b.click(); b.remove(); });
           if (nm && !PE.byKey(state, nm)) return resolveWalkIn(nm).then((k) => { if (!k) return; invForm.client = k; const b = document.createElement('button'); b.dataset.act = 'make-invoice'; b.dataset.go = '1'; document.body.appendChild(b); b.click(); b.remove(); });
         }
-        return run(() => { const nv = L.createInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, allowZero: !!pendingOrder }); if (sharedBusiness()) nv.by = myName(); return nv; }, (inv) => {
+        return run(() => { const nv = L.createInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, allowZero: !!pendingOrder || String(invForm.paying == null ? '' : invForm.paying).trim() !== '' }); if (sharedBusiness()) nv.by = myName(); return nv; }, (inv) => {
         const po = pendingOrder && Store.orders().find((x) => x.id === pendingOrder); selected = new Set(); invForm = { client: '', paying: '' }; pendingOrder = null; custLock = false; go({ tab: 'sell', moreView: null });
         if (po) { Store.setStatus(po.id, 'confirmed', { invoice: inv.no }).catch(() => toast(t('store.pubError'))); waOpen(po, 'ord.waConfirm', inv); pdfPrompt = inv.no; clearTimeout(pdfPromptTimer); pdfPromptTimer = setTimeout(() => { if (document.visibilityState === 'visible') showPdfPrompt(); }, 3500); }
         setTimeout(() => sheetInvoice(inv.no), 0); return t('inv.created', { no: inv.no, amount: money(inv.balance) }); }); }

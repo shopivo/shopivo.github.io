@@ -155,7 +155,7 @@
     /* errors (logic codes) */
     'err.count': 'Enter a valid number of items.', 'err.batch': 'Batch not found.', 'err.hasInvoiced': 'This batch has invoiced items. Close it instead.',
     'err.payment': 'Enter a payment amount greater than 0.', 'err.noItems': 'Select at least one item.', 'err.noClient': 'Enter or choose a customer.',
-    'err.noDesc': 'Every selected item needs a description.', 'err.noPrice': 'Every selected item needs a “Sold for” price.', 'err.noPaying': 'Enter the amount paying.',
+    'err.noDesc': 'Every selected item needs a description.', 'err.noPrice': 'Every selected item needs a “Sold for” price.', 'err.noPaying': 'Enter the amount paying (type 0 if nothing is paid yet).',
     'err.notBackup': 'Not a backup file.', 'err.notWorkbook': 'This is not the tracker workbook (needs Batch Log and Hidden Master Log).',
     'err.sheetjs': 'Could not load the spreadsheet reader (needs internet).', 'err.save': 'Could not save to browser storage.',
     /* people */
@@ -973,7 +973,7 @@
     'inv.created': 'Creada {no} · saldo {amount}', 'inv.deleted': '{id} eliminada.',
     'err.count': 'Ingresa un número válido de artículos.', 'err.batch': 'Lote no encontrado.', 'err.hasInvoiced': 'Este lote tiene artículos facturados. Ciérralo en su lugar.',
     'err.payment': 'Ingresa un monto de pago mayor que 0.', 'err.noItems': 'Selecciona al menos un artículo.', 'err.noClient': 'Ingresa o elige un cliente.',
-    'err.noDesc': 'Cada artículo seleccionado necesita una descripción.', 'err.noPrice': 'Cada artículo seleccionado necesita un precio de venta.', 'err.noPaying': 'Ingresa el monto que paga.',
+    'err.noDesc': 'Cada artículo seleccionado necesita una descripción.', 'err.noPrice': 'Cada artículo seleccionado necesita un precio de venta.', 'err.noPaying': 'Ingresa el monto que paga (escribe 0 si aún no paga nada).',
     'err.notBackup': 'No es un archivo de copia de seguridad.', 'err.notWorkbook': 'Este no es el libro del control (necesita Batch Log y Hidden Master Log).',
     'err.sheetjs': 'No se pudo cargar el lector de hojas de cálculo (requiere internet).', 'err.save': 'No se pudo guardar en el navegador.',
     'people.none': 'Aún no hay clientes', 'people.noneText': 'Los clientes aparecen al crear tu primera factura.', 'people.search': 'Buscar clientes', 'people.noMatch': 'Sin resultados.',
