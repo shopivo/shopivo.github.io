@@ -13,6 +13,7 @@
  */
 (function (root) {
   const EN = {
+    'sell.delivery': 'Delivery', 'sell.deliveryNote': 'For the whole invoice, not per item',
     'err.notCancelled': 'This invoice is not cancelled.', 'err.restoreGone': 'Cannot restore: an item was removed.', 'err.restoreTaken': 'Cannot restore: one of the items was sold or reserved again.',
     'inv.restore': 'Restore this invoice', 'inv.restoreTitle': 'Restore invoice?', 'inv.restoreDesc': 'The invoice comes back exactly as it was before it was cancelled: same amounts, and the items go back to the customer.', 'inv.restored': 'Invoice restored', 'inv.restoreTaken': 'Cannot restore: one of the items was sold or reserved again since.', 'inv.restoreFail': 'Could not restore this invoice.',
     'mo.reserved': 'Reserved',
@@ -842,6 +843,7 @@
   };
 
   const ES = {
+    'sell.delivery': 'Entrega', 'sell.deliveryNote': 'Para toda la factura, no por artículo',
     'err.notCancelled': 'Esta factura no está cancelada.', 'err.restoreGone': 'No se puede restaurar: se quitó un artículo.', 'err.restoreTaken': 'No se puede restaurar: uno de los artículos se vendió o se reservó otra vez.',
     'inv.restore': 'Restaurar esta factura', 'inv.restoreTitle': '¿Restaurar factura?', 'inv.restoreDesc': 'La factura vuelve exactamente como estaba antes de cancelarla: mismos montos, y los artículos vuelven al cliente.', 'inv.restored': 'Factura restaurada', 'inv.restoreTaken': 'No se puede restaurar: uno de los artículos se vendió o se reservó otra vez.', 'inv.restoreFail': 'No se pudo restaurar esta factura.',
     'mo.reserved': 'Reservado',

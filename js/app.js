@@ -101,7 +101,7 @@
   }
   let stockBatch = null, stockFilter = 'All';
   let selected = new Set();
-  let invForm = { client: '', paying: '' };
+  let invForm = { client: '', paying: '', delivery: '' };
   let sheetClose = null, toastTimer;
   let syncHistory = () => {};
   let syncKeyboard = () => {};
@@ -444,7 +444,7 @@
     bar.classList.toggle('fabbar', tab === 'home' || (tab === 'stock' && !selected.size)); bar.hidden = !html; bar.innerHTML = html;
   }
 
-  const preview = () => L.previewInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, allowZero: !!pendingOrder || String(invForm.paying == null ? '' : invForm.paying).trim() !== '', dueStart: pendingOrder ? '' : undefined });
+  const preview = () => L.previewInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, delivery: pendingOrder ? undefined : invForm.delivery, allowZero: !!pendingOrder || String(invForm.paying == null ? '' : invForm.paying).trim() !== '', dueStart: pendingOrder ? '' : undefined });
 
   /* ---------- Home ---------- */
 
@@ -826,7 +826,7 @@
     }
     return `<div class="sx"><div class="steps"><button type="button" class="on" data-act="sx-go" data-id="items">① ${t('sell.s1')}</button><button type="button" class="${client ? 'on' : ''}" data-act="sx-go" data-id="customer">② ${t('sell.s2')}</button><button type="button" class="${client ? 'on' : ''}" data-act="sx-go" data-id="pay">③ ${t('sell.s3')}</button></div>
       <h4 id="sx-items"><span>${t('sell.items', { n: items.length })}</span>${fromOrder ? '' : `<span class="tapedit">${t('sell.tapEdit')}</span>`}</h4>
-      <div class="card">${items.map(row).join('')}<div class="sub"><span>${t('sell.subtotal')}</span><b>${money(sub)}</b></div></div>
+      <div class="card">${items.map(row).join('')}<div class="sub"><span>${t('sell.subtotal')}</span><b>${money(sub)}</b></div>${pendingOrder ? '' : `<div class="dlrow"><label for="dlvfee"><span>🚚 ${t('sell.delivery')}</span><small>${t('sell.deliveryNote')}</small></label><div class="in"><span>TT$</span><input id="dlvfee" name="delivery" type="text" inputmode="decimal" value="${esc(invForm.delivery)}" placeholder="0.00"></div></div>`}</div>
       <button type="button" class="qsadd" data-act="quick-sale">⚡ ${t('qs.add')}</button>
       <h4 id="sx-customer"><span>${t('sell.customer')}</span></h4>
       ${orderCustomerCard() || `<div class="card"><div class="srch"><span>🔍</span><input id="client" name="client" value="${esc(invForm.client)}" placeholder="${t('sell.customerPh')}" autocomplete="off" enterkeyhint="done"></div><div class="people" id="combolist">${chipRows(invForm.client)}</div></div>`}
@@ -5617,8 +5617,8 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
           if (po) return resolveOrderCustomer(po).then((k) => { if (!k) return; invForm.client = k; const b = document.createElement('button'); b.dataset.act = 'make-invoice'; b.dataset.go = '1'; document.body.appendChild(b); b.click(); b.remove(); });
           if (nm && !PE.byKey(state, nm)) return resolveWalkIn(nm).then((k) => { if (!k) return; invForm.client = k; const b = document.createElement('button'); b.dataset.act = 'make-invoice'; b.dataset.go = '1'; document.body.appendChild(b); b.click(); b.remove(); });
         }
-        return run(() => { const nv = L.createInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, allowZero: !!pendingOrder || String(invForm.paying == null ? '' : invForm.paying).trim() !== '' }); if (sharedBusiness()) nv.by = myName(); return nv; }, (inv) => {
-        const po = pendingOrder && Store.orders().find((x) => x.id === pendingOrder); selected = new Set(); invForm = { client: '', paying: '' }; pendingOrder = null; custLock = false; go({ tab: 'sell', moreView: null });
+        return run(() => { const nv = L.createInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, delivery: pendingOrder ? undefined : invForm.delivery, allowZero: !!pendingOrder || String(invForm.paying == null ? '' : invForm.paying).trim() !== '' }); if (sharedBusiness()) nv.by = myName(); return nv; }, (inv) => {
+        const po = pendingOrder && Store.orders().find((x) => x.id === pendingOrder); selected = new Set(); invForm = { client: '', paying: '', delivery: '' }; pendingOrder = null; custLock = false; go({ tab: 'sell', moreView: null });
         if (po) { Store.setStatus(po.id, 'confirmed', { invoice: inv.no }).catch(() => toast(t('store.pubError'))); waOpen(po, 'ord.waConfirm', inv); pdfPrompt = inv.no; clearTimeout(pdfPromptTimer); pdfPromptTimer = setTimeout(() => { if (document.visibilityState === 'visible') showPdfPrompt(); }, 3500); }
         setTimeout(() => sheetInvoice(inv.no), 0); return t('inv.created', { no: inv.no, amount: money(inv.balance) }); }); }
       case 'customer': return sheetCustomer(id);
@@ -5883,7 +5883,7 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
     if (el.id === 'pay-amt') { payUpdate(); return; }
     if (el.dataset.place !== undefined) { L.setPlace(state, el.dataset.place, el.value); save(); return; }
     if (el.dataset.inv) { if (invFsOn) invFsPreview(); setInvStyle({ [el.dataset.inv]: el.dataset.inv === 'color' ? el.value : Number(el.value) }); const g = $('#dsgrid'); if (g) g.innerHTML = invCards(); return; }
-    if (el.id === 'client' || el.id === 'paying') { invForm[el.name] = el.value; $('#prev').innerHTML = previewBox(); renderActionBar(); if (el.id === 'client') { const l = $('#combolist'); if (l) l.innerHTML = chipRows(el.value); const bt = document.querySelector('.combo-btn span'); if (bt) bt.textContent = L.cleanName(el.value) || t('sell.customerPick'); } }
+    if (el.id === 'client' || el.id === 'paying' || el.id === 'dlvfee') { invForm[el.name] = el.value; $('#prev').innerHTML = previewBox(); renderActionBar(); if (el.id === 'client') { const l = $('#combolist'); if (l) l.innerHTML = chipRows(el.value); const bt = document.querySelector('.combo-btn span'); if (bt) bt.textContent = L.cleanName(el.value) || t('sell.customerPick'); } }
     else if ((el.hasAttribute && el.hasAttribute('data-ret')) || el.id === 'rt-fee') retRefresh();
     else if (el.classList.contains('dq')) { dlvQ = el.value; dlvDay = ''; dlvRefresh(); }
     else if (el.dataset && el.dataset.dsshow !== undefined) saveDset({ showRate: !!el.checked });

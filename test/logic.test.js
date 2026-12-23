@@ -561,3 +561,13 @@ console.log('sale price tests passed');
   L.returnItems(s, b.no, s.items.map((x) => x.id), new Date(), 'cancelled'); s.items[0].invoice = 'INV9';
   assert.throws(() => L.restoreInvoice(s, b.no), (e) => e.code === 'restoreTaken');
 }
+{ // a delivery fee for the whole invoice
+  const s = L.defaultState(); L.createBatch(s, { store: 'X', count: 2, currency: 'USD', totalCost: 40, margin: 100 });
+  s.items.forEach((x, n) => { x.desc = 'T' + n; x.cost = 10; x.price = 100; x.status = 'Available'; });
+  const ids = s.items.map((x) => x.id), p = L.previewInvoice(s, { itemIds: ids, client: 'Ren', paying: 0, allowZero: true, delivery: '50' });
+  assert.strictEqual(p.delivery, 50); assert.strictEqual(p.total, 250);
+  assert.strictEqual(L.previewInvoice(s, { itemIds: ids, client: 'Ren', paying: 0, allowZero: true, delivery: '' }).delivery, 0, 'empty = the items own delivery');
+  const a = L.createInvoice(s, { itemIds: ids, client: 'Ren', isNew: true, paying: 50, delivery: '50', date: new Date() });
+  assert.strictEqual(a.total, 250); assert.strictEqual(a.delivery, 50); assert.strictEqual(a.balance, 200);
+  const b = L.recordPayment(s, a.no, 100, new Date()); assert.strictEqual(b.total, 250, 'later payments keep the delivery'); assert.strictEqual(b.balance, 100);
+}
