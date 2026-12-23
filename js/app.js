@@ -755,7 +755,7 @@
     const noPriceTag = isNoPrice(i) ? `<span class="nopr">${t('stock.noPrice')}</span>` : '';
     const rsv = !L.isSold(i) && i.reservedFor && MO.byId(state, i.reservedFor) && !MO.byId(state, i.reservedFor).cancelledAt;   // kept for a customer's order
     return `<div class="item ${sel ? 'sel' : ''} ${i.status === 'Paid' ? 'paid' : ''} ${rsv ? 'resv' : ''}" data-id="${i.id}">
-      <label class="chk" aria-label="${t('aria.selectItem')}"><input type="checkbox" data-sel ${sel ? 'checked' : ''}></label>
+      ${L.isLocked(i) || rsv ? `<span class="chk lk" aria-hidden="true">🔒</span>` : `<label class="chk" aria-label="${t('aria.selectItem')}"><input type="checkbox" data-sel ${sel ? 'checked' : ''}></label>`}
       <button class="main" data-act="edit-item" data-id="${i.id}">${PUI.thumb(i).replace(/<\/span>$/, (sale && !L.isSold(i) ? `<small class="saleoff ph-sale">−${Number(i.discount)}%</small>` : offStrip(i)) + '</span>')}<span class="txt"><b>${esc(dn(i)) || `<span class="muted">${t('item.untitled')}</span>`}${nameFixedMark(i)}${String(i.desc || '').trim() && !String(i.size || '').trim() && !L.isSold(i) ? ` <i class="szwarn" title="${t('size.missingTip')}">!</i>` : ''}</b>
         <small>${i.id}${i.size ? ' · <b class="szb">' + esc(szLabel(i.size)) + '</b>' : ''}${tag ? `<span class="bl2">${esc(blShort(i.batchId))}</span>` : ''}</small>${(() => { const mo = i.reservedFor ? MO.byId(state, i.reservedFor) : null, rs = mo && !mo.cancelledAt ? '🔒 ' + t('mo.reservedBy', { name: esc(clabel(mo.client)) }) : ''; return i.customer || i.invoice || rs || (L.isHeld(i) && !L.isSold(i)) ? `<small>${[i.customer ? esc(i.customer) : '', i.invoice || '', rs, L.isHeld(i) && !L.isSold(i) ? '🔒 ' + t('stock.ordered') : ''].filter(Boolean).join(' · ')}</small>` : ''; })()}</span></button>
       <div class="side"><span class="pill ${rsv ? 'Reserved' : i.status.replace(' ', '')}">${rsv ? '🔒 ' + t('mo.reserved') : stLabel(i.status)}</span><b>${isNoPrice(i) ? noPriceTag : priceHtml}</b></div>
@@ -5844,7 +5844,8 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
     if (el.id === 'logo-file') { const f = el.files && el.files[0]; if (!f) return; logoFromFile(f).then((d) => { state.settings.bizLogo = d; state.settings.bizLogoShape = lastFit ? lastFit.shape : 'square'; state.settings.bizLogoPick = 'auto'; state.settings.bizLogoSet = [{ id: 'a', src: d, shape: state.settings.bizLogoShape }]; save(); Store.publish && Store.publish(true); toast(t('logo.saved')); render(); refreshLogoUI(); }).catch(() => toast(t('logo.err'))); return; }
     if (el.dataset.selgrp) { state.items.filter((x) => x.grp === el.dataset.selgrp && !L.isLocked(x)).forEach((x) => { el.checked ? selected.add(x.id) : selected.delete(x.id); }); render(); return; }
     if (el.hasAttribute('data-sel')) {
-      const id = el.closest('.item').dataset.id;
+      const id = el.closest('.item').dataset.id, it0 = state.items.find((x) => x.id === id);
+      if (it0 && L.isLocked(it0)) { selected.delete(id); return render(); }   // sold or held: cannot be picked
       el.checked ? selected.add(id) : selected.delete(id);
       el.closest('.item').classList.toggle('sel', el.checked); render(); return;
     }
