@@ -336,6 +336,9 @@
     if (s.items.some((i) => i.invoice && i.paid === undefined)) {
       new Set(s.items.map((i) => i.invoice).filter(Boolean)).forEach((no) => L.applyWaterfall(s, no));
     }
+    // Every later payment invoice points back (ref) at the one it replaced. If the older one lost its 'Updated' link (an old copy overwrote it), put the link back so the purchase is not counted twice.
+    const nextOf = {}; (s.invoices || []).forEach((v) => { if (v.ref && !v.void && v.client && s.invoices.some((o) => o.no === v.ref && o.client === v.client)) { const cur = nextOf[v.ref]; if (!cur || String(v.no) > String(cur.no)) nextOf[v.ref] = v; } });
+    (s.invoices || []).forEach((o) => { if (!o.updatedBy && !o.void && nextOf[o.no] && nextOf[o.no] !== o) o.updatedBy = nextOf[o.no].no; });
     return s;
   };
 
@@ -597,6 +600,21 @@
     inv.profit = adj > 0 ? adj : 0; inv.loss = adj < 0 ? adj : 0;
     inv.returnNote = { from: pu.inv.no, date: when, items: rec, refund: pre.refund, fee };
     return { all: false, paid: pre.paid, refund: pre.refund, fee, invoice: inv.no };
+  };
+  // Bring a cancelled invoice back: the whole purchase (every invoice of it) gets its amounts back, and the items go back to the customer.
+  // Not possible if one of the items was sold or reserved again in the meantime.
+  L.restoreInvoice = (s, no) => {
+    let top = s.invoices.find((v) => v.no === no), g = 0; while (top && top.updatedBy && g++ < 50) { const n = s.invoices.find((v) => v.no === top.updatedBy); if (!n || n === top) break; top = n; }
+    if (!top || !top.void || top.void.kind !== 'cancelled') throw fail('notCancelled');
+    const rec = top.void.items || [], its = rec.map((r) => s.items.find((i) => i.id === r.id));
+    if (!rec.length || its.some((i) => !i)) throw fail('restoreGone');
+    if (its.some((i) => i.invoice || i.status === 'Paid' || i.status === 'Owing' || i.customer || i.reservedFor)) throw fail('restoreTaken');
+    const chain = []; let cur = top; while (cur && !chain.includes(cur)) { chain.unshift(cur); cur = cur.ref ? s.invoices.find((v) => v.no === cur.ref) : null; }
+    chain.forEach((v) => { const was = (v.void && v.void.was) || {}; WAS.forEach((k) => { if (was[k] != null) v[k] = was[k]; }); delete v.void; });
+    its.forEach((i, n) => { i.invoice = top.no; i.customer = top.client; i.sold = r2(num(rec[n].price)); i.delivery = 0; });
+    its[0].delivery = num(top.delivery);
+    L.applyWaterfall(s, top.no);
+    return top;
   };
   L.deliveryOwing = (s, v) => { if (!v || v.updatedBy) return 0; const itemOwing = s.items.filter((i) => i.invoice === v.no).reduce((t, i) => t + num(i.owing), 0); return r2(Math.max(0, num(v.balance) - itemOwing)); };
   L.customerStats = (s) => {

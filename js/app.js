@@ -446,7 +446,7 @@
     bar.classList.toggle('fabbar', tab === 'home' || (tab === 'stock' && !selected.size)); bar.hidden = !html; bar.innerHTML = html;
   }
 
-  const preview = () => L.previewInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, allowZero: !!pendingOrder, dueStart: pendingOrder ? '' : undefined });
+  const preview = () => L.previewInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, allowZero: !!pendingOrder || String(invForm.paying == null ? '' : invForm.paying).trim() !== '', dueStart: pendingOrder ? '' : undefined });
 
   /* ---------- Home ---------- */
 
@@ -755,11 +755,12 @@
     const c = L.itemCalc(b, i), sel = selected.has(i.id), noPhoto = L.shareStatus(i) === 'noPhoto';
     const sale = L.salePrice(i), priceHtml = i.sold ? money(i.sold) : sale ? money(sale) : i.price ? money(i.price) : c.recommended ? '<span class="muted">' + money(c.recommended) + '</span>' : '';
     const noPriceTag = isNoPrice(i) ? `<span class="nopr">${t('stock.noPrice')}</span>` : '';
-    return `<div class="item ${sel ? 'sel' : ''} ${i.status === 'Paid' ? 'paid' : ''}" data-id="${i.id}">
+    const rsv = !L.isSold(i) && i.reservedFor && MO.byId(state, i.reservedFor) && !MO.byId(state, i.reservedFor).cancelledAt;   // kept for a customer's order
+    return `<div class="item ${sel ? 'sel' : ''} ${i.status === 'Paid' ? 'paid' : ''} ${rsv ? 'resv' : ''}" data-id="${i.id}">
       <label class="chk" aria-label="${t('aria.selectItem')}"><input type="checkbox" data-sel ${sel ? 'checked' : ''}></label>
       <button class="main" data-act="edit-item" data-id="${i.id}">${PUI.thumb(i).replace(/<\/span>$/, (sale && !L.isSold(i) ? `<small class="saleoff ph-sale">−${Number(i.discount)}%</small>` : offStrip(i)) + '</span>')}<span class="txt"><b>${esc(dn(i)) || `<span class="muted">${t('item.untitled')}</span>`}${nameFixedMark(i)}${String(i.desc || '').trim() && !String(i.size || '').trim() && !L.isSold(i) ? ` <i class="szwarn" title="${t('size.missingTip')}">!</i>` : ''}</b>
         <small>${i.id}${i.size ? ' · <b class="szb">' + esc(szLabel(i.size)) + '</b>' : ''}${tag ? `<span class="bl2">${esc(blShort(i.batchId))}</span>` : ''}</small>${(() => { const mo = i.reservedFor ? MO.byId(state, i.reservedFor) : null, rs = mo && !mo.cancelledAt ? '🔒 ' + t('mo.reservedBy', { name: esc(clabel(mo.client)) }) : ''; return i.customer || i.invoice || rs || (L.isHeld(i) && !L.isSold(i)) ? `<small>${[i.customer ? esc(i.customer) : '', i.invoice || '', rs, L.isHeld(i) && !L.isSold(i) ? '🔒 ' + t('stock.ordered') : ''].filter(Boolean).join(' · ')}</small>` : ''; })()}</span></button>
-      <div class="side"><span class="pill ${i.status.replace(' ', '')}">${stLabel(i.status)}</span><b>${isNoPrice(i) ? noPriceTag : priceHtml}</b></div>
+      <div class="side"><span class="pill ${rsv ? 'Reserved' : i.status.replace(' ', '')}">${rsv ? '🔒 ' + t('mo.reserved') : stLabel(i.status)}</span><b>${isNoPrice(i) ? noPriceTag : priceHtml}</b></div>
       <button class="share-btn" data-act="photo-share" data-id="${i.id}" aria-label="${t('photo.share')}" ${noPhoto ? 'disabled' : ''}>${SHARE}</button></div>`;
   }
 
@@ -3476,7 +3477,7 @@
       ${isLatest && !v0.void && !L.dueStarted(v) && !orderOfInvoice(v0.no) && v.balance > 0.004 ? `<div class="hdue"><p class="muted small">${t('ih.onDeliveryNote')}</p><div class="hdbtns"><button class="btn primary" data-act="inv-handed" data-id="${v.no}" data-how="delivery">${t('mo.delivered')}</button><button class="btn primary" data-act="inv-handed" data-id="${v.no}" data-how="pickup">${t('mo.pickedUp')}</button></div></div>` : ''}
       ${hist}${thumbs}${spotRow}
       ${(() => { const who = esc(clabel(v.client || '')), k = autoActive() ? knownLang(v.no, v.client) : invoiceLang(); return `<p class="muted small sendnote">${autoActive() ? (k ? t('inv.sendAuto', { lang: I.LANGS[k]['lang.name'], who }) : t('inv.sendAsk', { who })) : t('inv.sendFixed', { lang: I.LANGS[k]['lang.name'] })}</p>`; })()}<div class="b22"><button class="btn primary" data-act="share-pdf" data-id="${v.no}">${t('invUI.shareBtn')}</button><button class="btn primary" data-act="download-pdf" data-id="${v.no}">${t('invUI.download')}</button>
-      ${(() => { const rr = isLatest && !v0.void && state.items.some((x) => x.invoice === v.no), cc = isLatest && !v0.void; return (rr ? `<button class="btn rs ${cc ? '' : 'span2'}" data-act="return-open" data-id="${v.no}">↩ ${t('ret.btn')}</button>` : '') + (cc ? `<button class="btn rs ${rr ? '' : 'span2'}" data-act="del-inv" data-id="${v.no}">${t('invUI.cancel')}</button>` : ''); })()}<button class="btn slim span2" data-act="close">${t('btn.close')}</button></div>`, null, true);
+      ${(() => { const rr = isLatest && !v0.void && state.items.some((x) => x.invoice === v.no), cc = isLatest && !v0.void; return (rr ? `<button class="btn rs ${cc ? '' : 'span2'}" data-act="return-open" data-id="${v.no}">↩ ${t('ret.btn')}</button>` : '') + (cc ? `<button class="btn rs ${rr ? '' : 'span2'}" data-act="del-inv" data-id="${v.no}">${t('invUI.cancel')}</button>` : ''); })()}${v.void && v.void.kind === 'cancelled' && v.void.items ? `<button class="btn primary span2" data-act="inv-restore" data-id="${v.no}">↺ ${t('inv.restore')}</button>` : ''}<button class="btn slim span2" data-act="close">${t('btn.close')}</button></div>`, null, true);
     const sheetInv = document.querySelector('#sheet .inv'); if (sheetInv) sheetInv.style.minHeight = Math.round(sheetInv.offsetWidth * 1.4142) + 'px';   // A4 portrait like the picture
     setTimeout(() => { if (!$('#sheet').hidden && $('#sheet .inv')) prefetchPdf(v.no); }, 600);   // build the PDF now, so Share answers the tap at once
   }
@@ -5618,7 +5619,7 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
           if (po) return resolveOrderCustomer(po).then((k) => { if (!k) return; invForm.client = k; const b = document.createElement('button'); b.dataset.act = 'make-invoice'; b.dataset.go = '1'; document.body.appendChild(b); b.click(); b.remove(); });
           if (nm && !PE.byKey(state, nm)) return resolveWalkIn(nm).then((k) => { if (!k) return; invForm.client = k; const b = document.createElement('button'); b.dataset.act = 'make-invoice'; b.dataset.go = '1'; document.body.appendChild(b); b.click(); b.remove(); });
         }
-        return run(() => { const nv = L.createInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, allowZero: !!pendingOrder }); if (sharedBusiness()) nv.by = myName(); return nv; }, (inv) => {
+        return run(() => { const nv = L.createInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, allowZero: !!pendingOrder || String(invForm.paying == null ? '' : invForm.paying).trim() !== '' }); if (sharedBusiness()) nv.by = myName(); return nv; }, (inv) => {
         const po = pendingOrder && Store.orders().find((x) => x.id === pendingOrder); selected = new Set(); invForm = { client: '', paying: '' }; pendingOrder = null; custLock = false; go({ tab: 'sell', moreView: null });
         if (po) { Store.setStatus(po.id, 'confirmed', { invoice: inv.no }).catch(() => toast(t('store.pubError'))); waOpen(po, 'ord.waConfirm', inv); pdfPrompt = inv.no; clearTimeout(pdfPromptTimer); pdfPromptTimer = setTimeout(() => { if (document.visibilityState === 'visible') showPdfPrompt(); }, 3500); }
         setTimeout(() => sheetInvoice(inv.no), 0); return t('inv.created', { no: inv.no, amount: money(inv.balance) }); }); }
@@ -5718,6 +5719,7 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
       case 'view-inv': { let n = invByNo(id), g = 0; while (n && n.updatedBy && g++ < 50) { const nx = state.invoices.find((x) => x.no === n.updatedBy); if (!nx || nx === n) break; n = nx; } return sheetInvoice(n ? n.no : id); }   // always opens the latest invoice; older ones are in its history
       case 'return-inv': return sheetReturn(id, '');
       case 'return-item': return askCard(t('item.returnItemAsk', { id }), { danger: true, ok: t('item.returnItem') }).then((y) => { if (y) { closeSheet(); run(() => L.returnItem(state, id), t('item.returned')); } });
+      case 'inv-restore': return askCard(t('inv.restoreDesc'), { title: t('inv.restoreTitle'), ok: t('inv.restore'), no: t('inv.keep') }).then((y) => { if (!y) return; try { L.restoreInvoice(state, id); save(); closeSheet(); toast(t('inv.restored')); render(); } catch (e) { toast('⚠️ ' + t(e && e.code === 'restoreTaken' ? 'inv.restoreTaken' : 'inv.restoreFail')); } });
       case 'del-inv': return askCard(t('inv.cancelDesc'), { title: t('inv.cancelTitle'), danger: true, ok: t('invUI.cancel'), no: t('inv.keep') }).then((y) => { if (!y) return; try { const pu = L.purchaseOf(state, id); if (pu && pu.items.length) L.returnItems(state, id, pu.items.map((x) => x.id), new Date(), 'cancelled'); voidCouponFor(id); save(); tidyPhotos(); toast(t('inv.cancelled', { id })); } catch (e) { return toast('⚠️ ' + errMsg(e)); } dropPages('invoice|' + id); render(); });
       case 'print': return window.print();
       case 'share-pdf': return shareInvoicePdf(id, false);

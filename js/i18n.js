@@ -13,6 +13,8 @@
  */
 (function (root) {
   const EN = {
+    'inv.restore': 'Restore this invoice', 'inv.restoreTitle': 'Restore invoice?', 'inv.restoreDesc': 'The invoice comes back exactly as it was before it was cancelled: same amounts, and the items go back to the customer.', 'inv.restored': 'Invoice restored', 'inv.restoreTaken': 'Cannot restore: one of the items was sold or reserved again since.', 'inv.restoreFail': 'Could not restore this invoice.',
+    'mo.reserved': 'Reserved',
     'ph.hide': 'Hide', 'ph.year': 'Shows the last 12 months, plus anything still owing.',
     'sc.why': 'Last publish error',
     'sc.good': 'Everything you set is on your store page.',
@@ -155,7 +157,7 @@
     /* errors (logic codes) */
     'err.count': 'Enter a valid number of items.', 'err.batch': 'Batch not found.', 'err.hasInvoiced': 'This batch has invoiced items. Close it instead.',
     'err.payment': 'Enter a payment amount greater than 0.', 'err.noItems': 'Select at least one item.', 'err.noClient': 'Enter or choose a customer.',
-    'err.noDesc': 'Every selected item needs a description.', 'err.noPrice': 'Every selected item needs a “Sold for” price.', 'err.noPaying': 'Enter the amount paying.',
+    'err.noDesc': 'Every selected item needs a description.', 'err.noPrice': 'Every selected item needs a “Sold for” price.', 'err.noPaying': 'Enter the amount paying (type 0 if nothing is paid yet).',
     'err.notBackup': 'Not a backup file.', 'err.notWorkbook': 'This is not the tracker workbook (needs Batch Log and Hidden Master Log).',
     'err.sheetjs': 'Could not load the spreadsheet reader (needs internet).', 'err.save': 'Could not save to browser storage.',
     /* people */
@@ -839,6 +841,8 @@
   };
 
   const ES = {
+    'inv.restore': 'Restaurar esta factura', 'inv.restoreTitle': '¿Restaurar factura?', 'inv.restoreDesc': 'La factura vuelve exactamente como estaba antes de cancelarla: mismos montos, y los artículos vuelven al cliente.', 'inv.restored': 'Factura restaurada', 'inv.restoreTaken': 'No se puede restaurar: uno de los artículos se vendió o se reservó otra vez.', 'inv.restoreFail': 'No se pudo restaurar esta factura.',
+    'mo.reserved': 'Reservado',
     'ph.hide': 'Ocultar', 'ph.year': 'Muestra los últimos 12 meses, más lo que aún se debe.',
     'sc.why': 'Último error al publicar',
     'sc.good': 'Todo lo que configuraste está en tu página.',
@@ -973,7 +977,7 @@
     'inv.created': 'Creada {no} · saldo {amount}', 'inv.deleted': '{id} eliminada.',
     'err.count': 'Ingresa un número válido de artículos.', 'err.batch': 'Lote no encontrado.', 'err.hasInvoiced': 'Este lote tiene artículos facturados. Ciérralo en su lugar.',
     'err.payment': 'Ingresa un monto de pago mayor que 0.', 'err.noItems': 'Selecciona al menos un artículo.', 'err.noClient': 'Ingresa o elige un cliente.',
-    'err.noDesc': 'Cada artículo seleccionado necesita una descripción.', 'err.noPrice': 'Cada artículo seleccionado necesita un precio de venta.', 'err.noPaying': 'Ingresa el monto que paga.',
+    'err.noDesc': 'Cada artículo seleccionado necesita una descripción.', 'err.noPrice': 'Cada artículo seleccionado necesita un precio de venta.', 'err.noPaying': 'Ingresa el monto que paga (escribe 0 si aún no paga nada).',
     'err.notBackup': 'No es un archivo de copia de seguridad.', 'err.notWorkbook': 'Este no es el libro del control (necesita Batch Log y Hidden Master Log).',
     'err.sheetjs': 'No se pudo cargar el lector de hojas de cálculo (requiere internet).', 'err.save': 'No se pudo guardar en el navegador.',
     'people.none': 'Aún no hay clientes', 'people.noneText': 'Los clientes aparecen al crear tu primera factura.', 'people.search': 'Buscar clientes', 'people.noMatch': 'Sin resultados.',
