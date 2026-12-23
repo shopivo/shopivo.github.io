@@ -336,6 +336,9 @@
     if (s.items.some((i) => i.invoice && i.paid === undefined)) {
       new Set(s.items.map((i) => i.invoice).filter(Boolean)).forEach((no) => L.applyWaterfall(s, no));
     }
+    // Every later payment invoice points back (ref) at the one it replaced. If the older one lost its 'Updated' link (an old copy overwrote it), put the link back so the purchase is not counted twice.
+    const nextOf = {}; (s.invoices || []).forEach((v) => { if (v.ref && !v.void && v.client && s.invoices.some((o) => o.no === v.ref && o.client === v.client)) { const cur = nextOf[v.ref]; if (!cur || String(v.no) > String(cur.no)) nextOf[v.ref] = v; } });
+    (s.invoices || []).forEach((o) => { if (!o.updatedBy && !o.void && nextOf[o.no] && nextOf[o.no] !== o) o.updatedBy = nextOf[o.no].no; });
     return s;
   };
 
