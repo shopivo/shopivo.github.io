@@ -1738,3 +1738,5 @@ a.btn{display:flex!important;align-items:center;justify-content:center;text-alig
 .pill.Reserved{background:var(--warnbg);color:var(--warn)}.item.resv{box-shadow:inset 3px 0 0 var(--warn)}
 
 .item .chk.lk{font-size:14px;opacity:.45}
+
+.dlrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--line)}.dlrow label{display:block;font-size:17px}.dlrow small{display:block;color:var(--mute);font-size:13px}.dlrow .in{display:flex;align-items:center;gap:8px;border:2px solid var(--brand);border-radius:14px;padding:8px 12px;width:150px}.dlrow .in input{width:100%;min-height:0;border:0;background:transparent;text-align:right;font-size:16px;font-weight:700;color:inherit;padding:0}

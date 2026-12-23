@@ -350,7 +350,7 @@
    * invoice this one replaces carry over, overpayment becomes a tip, and a tip that exceeds profit
    * turns into a loss (profit is floored at 0).
    */
-  L.previewInvoice = (s, { itemIds, client, paying, allowZero, orderId }) => {
+  L.previewInvoice = (s, { itemIds, client, paying, allowZero, orderId, delivery: dlvIn }) => {
     const items = itemIds.map((id) => s.items.find((i) => i.id === id)).filter(Boolean);
     client = L.canonicalName(s, client);
     const errors = [];
@@ -364,7 +364,8 @@
 
     const landed = items.reduce((t, i) => t + L.itemCalc(s.batches.find((b) => b.id === i.batchId), i).landed, 0);
     const totalSold = items.reduce((t, i) => t + L.effectivePrice(i), 0);
-    const delivery = items.reduce((m, i) => Math.max(m, num(i.delivery)), 0);
+    const hasDlv = dlvIn !== undefined && dlvIn !== null && String(dlvIn).trim() !== '';   // a delivery fee typed for the whole invoice wins over the items' own
+    const delivery = hasDlv ? Math.max(0, num(dlvIn)) : items.reduce((m, i) => Math.max(m, num(i.delivery)), 0);
     const ref = (items.find((i) => i.invoice) || {}).invoice || '';
     const refInv = ref ? s.invoices.find((v) => v.no === ref) : null;
     const prev = refInv ? num(refInv.previouslyPaid) + num(refInv.amountPaid) : 0;
@@ -395,8 +396,8 @@
   L.dueDays = (s) => { const n = Math.round(Number(s && s.settings && s.settings.dueDays)); return n >= 0 && n <= 365 ? n : 7; };
   // The last day to pay: the day the item is handed over is day one, so with 7 days the due date is the 7th day (6 days later).
   L.dueFrom = (s, start) => { const d = new Date(start); d.setDate(d.getDate() + Math.max(0, L.dueDays(s) - 1)); return d; };
-  L.createInvoice = (s, { itemIds, client, isNew, paying, date, allowZero, orderId, no, dueStart }) => {
-    const p = L.previewInvoice(s, { itemIds, client, paying, allowZero, orderId });
+  L.createInvoice = (s, { itemIds, client, isNew, paying, date, allowZero, orderId, no, dueStart, delivery }) => {
+    const p = L.previewInvoice(s, { itemIds, client, paying, allowZero, orderId, delivery });
     if (p.errors.length) throw fail(p.errors[0]);
     client = L.canonicalName(s, client);
     const d = date || new Date();
@@ -418,6 +419,7 @@
     if (p.ref) { const old = s.invoices.find((v) => v.no === p.ref); if (old) old.updatedBy = inv.no; }
     s.invoices.push(inv); s.settings = s.settings || {}; s.settings.invoiceSeq = Math.max(num(s.settings.invoiceSeq), invN(inv.no));
     p.items.forEach((i) => { if (num(i.sold) <= 0) i.sold = r2(L.effectivePrice(i)); i.invoice = inv.no; i.customer = client; });
+    if (delivery !== undefined && delivery !== null && String(delivery).trim() !== '') p.items.forEach((i, n) => { i.delivery = n === 0 ? r2(Math.max(0, num(delivery))) : 0; });   // kept on the first item so later payments carry the same delivery
     L.applyWaterfall(s, inv.no);
     if (!s.customers.includes(client)) s.customers.push(client);
     return inv;
