@@ -105,10 +105,8 @@
   let sheetClose = null, toastTimer;
   let syncHistory = () => {};
   let syncKeyboard = () => {};
-  let hideAmounts = true;   // amounts are blurred every time the app opens (and again when you leave it); the eye shows them
+  let hideAmounts = false;   // amounts always show; they are blurred only when you tap the eye (and show again next time the app opens)
   let homeNeedsAll = false;   // 'Needs you today' shows 6 things, then a button for the rest
-  let leftAt = 0;   // amounts stay shown while you use the app; if you were away for 30 seconds or more it counts as closed and reopened, and they are hidden again
-  document.addEventListener('visibilitychange', () => { if (document.hidden) leftAt = Date.now(); else if (leftAt && Date.now() - leftAt >= 30000 && !hideAmounts) { hideAmounts = true; leftAt = 0; render(); syncEyes(); } });
   let theme = pref('theme', 'auto');
   let flt = pref('filter', { period: 'all', batch: 'all' });
   function pref(k, d) { try { const v = localStorage.getItem('buy-sell-pref:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
