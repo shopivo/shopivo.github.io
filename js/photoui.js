@@ -401,9 +401,9 @@
       const [thumbB, fullB] = await Promise.all([P.toBlob(P.thumb(out, 200), 0.8), P.toBlob(P.scaled(out, 900), 0.84)]);
       rec.thumb = thumbB; rec.full = fullB;
       rec.edit = { rot: ed.rot || 0, frame: ed.frame, ratio: ed.ratio || 0, mode: ed.mode, marks: ed.marks.map((m) => ({ text: m.text, ticked: m.ticked, box: m.box, auto: m.auto, mode: m.mode })) };   // so Check or edit photo reopens exactly this
-      await S.put(rec); if (root.PhotoSync) PhotoSync.soon();
+      await S.put(rec);
       const it = item(ed.itemId); if (it && it.photo && it.photo.id === ed.photoId) { mates(it).concat(it).forEach((x) => { if (x.photo && x.photo.id === ed.photoId) { x.photo.checked = true; x.photo.savedAt = Date.now(); } }); }
-      forget(ed.photoId); A.save(); next();
+      forget(ed.photoId); A.save(); if (root.PhotoSync) PhotoSync.redo(ed.photoId); next();
     } catch (e) { A.toast('⚠️ ' + t('photo.saveFail')); if (btn) { btn.disabled = false; btn.textContent = t('ed.save'); } }
   }
 

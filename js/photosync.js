@@ -30,7 +30,10 @@
     if (running || !app || !ready()) return;
     running = true;
     try {
-      const done = readDone(), items = app.state().items.filter((i) => i.photo && i.photo.id);
+      const done = readDone(), items = app.state().items.filter((i) => i.photo && i.photo.id && i.photo.checked);   // a photo goes to the cloud only after it was checked (marks hidden): before that it still shows the price/size/brand stickers
+      // one-time repair: photos edited after they were first sent have an old copy in the cloud, so send every checked photo again
+      const fixK = 'buy-sell-photo-fix1:' + (Cloud.workspace() || ''); let fixed = false; try { fixed = !!localStorage.getItem(fixK); } catch (e) { fixed = true; }
+      if (!fixed) { items.forEach((i) => { done.delete(i.photo.id + ':thumb'); done.delete(i.photo.id + ':full'); }); writeDone(done); try { localStorage.setItem(fixK, '1'); } catch (e) { /* ignore */ } }
       let budget = PER_RUN, sent = 0;
       outer: for (const kind of ['thumb', 'full']) {
         for (const it of items) {
@@ -39,7 +42,7 @@
           const key = it.photo.id + ':' + kind; if (done.has(key)) continue;
           const rec = await PS.get(it.photo.id).catch(() => null), blob = rec && rec[kind]; if (!blob) continue;
           if (blob.size > MAX) { done.add(key); continue; }       // too big for the storage rules: this one stays on the phone
-          try { await ref(it.photo.id, kind).put(blob, { contentType: 'image/jpeg' }); done.add(key); urlCache.delete(key); budget--; sent++; }
+          try { await ref(it.photo.id, kind).put(blob, { contentType: 'image/jpeg', cacheControl: 'no-cache' }); done.add(key); urlCache.delete(key); budget--; sent++; }
           catch (e) { if (e && stopper.test(e.code || '')) break outer; }
         }
       }
@@ -54,5 +57,7 @@
   root.PhotoSync = {
     init: (api) => { app = api; setInterval(() => { if (!document.hidden) run().catch(() => {}); }, 45000); },
     run: () => run().catch(() => {}), soon, url, ready,
+    // a photo was edited: send its new pictures again
+    redo: (id) => { const d = readDone(); d.delete(id + ':thumb'); d.delete(id + ':full'); writeDone(d); ['thumb', 'full'].forEach((k) => urlCache.delete(id + ':' + k)); soon(); },
   };
 })(window);
