@@ -546,3 +546,18 @@ console.log('sale price tests passed');
   assert.strictEqual(a.updatedBy, b.no); assert.deepStrictEqual(L.latestInvoices(s, 'Ren').map((v) => v.no), [b.no]);
   L.migrate(s); assert.strictEqual(a.updatedBy, b.no, 'idempotent');
 }
+{ // a cancelled invoice can be restored
+  const s = L.defaultState(); L.createBatch(s, { store: 'X', count: 2, currency: 'USD', totalCost: 40, margin: 100 });
+  s.items.forEach((x, n) => { x.desc = 'T' + n; x.cost = 10; x.price = 210; x.status = 'Available'; });
+  const a = L.createInvoice(s, { itemIds: s.items.map((x) => x.id), client: 'Ren', isNew: true, paying: 300, date: new Date() });
+  const b = L.recordPayment(s, a.no, 60, new Date());
+  const before = JSON.stringify([b.total, b.balance, b.amountPaid, b.previouslyPaid]);
+  L.returnItems(s, b.no, s.items.map((x) => x.id), new Date(), 'cancelled');
+  assert.strictEqual(b.void.kind, 'cancelled'); assert.ok(s.items.every((x) => !x.invoice));
+  L.restoreInvoice(s, a.no);
+  assert.ok(!b.void && !a.void); assert.strictEqual(JSON.stringify([b.total, b.balance, b.amountPaid, b.previouslyPaid]), before);
+  assert.ok(s.items.every((x) => x.invoice === b.no && x.customer === 'Ren' && x.sold === 210));
+  assert.strictEqual(L.customerStats(s).find((c) => c.name === 'Ren').owing, 60);
+  L.returnItems(s, b.no, s.items.map((x) => x.id), new Date(), 'cancelled'); s.items[0].invoice = 'INV9';
+  assert.throws(() => L.restoreInvoice(s, b.no), (e) => e.code === 'restoreTaken');
+}

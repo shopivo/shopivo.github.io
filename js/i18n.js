@@ -13,6 +13,7 @@
  */
 (function (root) {
   const EN = {
+    'inv.restore': 'Restore this invoice', 'inv.restoreTitle': 'Restore invoice?', 'inv.restoreDesc': 'The invoice comes back exactly as it was before it was cancelled: same amounts, and the items go back to the customer.', 'inv.restored': 'Invoice restored', 'inv.restoreTaken': 'Cannot restore: one of the items was sold or reserved again since.', 'inv.restoreFail': 'Could not restore this invoice.',
     'mo.reserved': 'Reserved',
     'ph.hide': 'Hide', 'ph.year': 'Shows the last 12 months, plus anything still owing.',
     'sc.why': 'Last publish error',
@@ -840,6 +841,7 @@
   };
 
   const ES = {
+    'inv.restore': 'Restaurar esta factura', 'inv.restoreTitle': '¿Restaurar factura?', 'inv.restoreDesc': 'La factura vuelve exactamente como estaba antes de cancelarla: mismos montos, y los artículos vuelven al cliente.', 'inv.restored': 'Factura restaurada', 'inv.restoreTaken': 'No se puede restaurar: uno de los artículos se vendió o se reservó otra vez.', 'inv.restoreFail': 'No se pudo restaurar esta factura.',
     'mo.reserved': 'Reservado',
     'ph.hide': 'Ocultar', 'ph.year': 'Muestra los últimos 12 meses, más lo que aún se debe.',
     'sc.why': 'Último error al publicar',
