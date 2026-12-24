@@ -618,6 +618,52 @@
     L.applyWaterfall(s, top.no);
     return top;
   };
+  // Editing an invoice: only the newest invoice of a purchase (nothing replaced it, it is not cancelled) and only for 7 days after it was made.
+  // Items can be removed (they go back to stock) or added (from stock) only on an invoice that was never an update of an earlier payment; the amount paid can always be corrected.
+  L.EDIT_DAYS = 7;
+  L.editInfo = (s, no, now) => {
+    const inv = (s.invoices || []).find((v) => v.no === no); now = now ? new Date(now) : new Date();
+    if (!inv) return { ok: false, why: 'noInvoice' };
+    if (inv.void) return { ok: false, why: 'editVoid' };
+    if (inv.updatedBy) return { ok: false, why: 'editReplaced' };
+    const age = (now - new Date(inv.date)) / 86400000;
+    if (!(age < L.EDIT_DAYS)) return { ok: false, why: 'editOld' };
+    return { ok: true, daysLeft: Math.max(1, Math.ceil(L.EDIT_DAYS - age)), canAdd: !inv.ref };
+  };
+  L.editPreview = (s, no, { paidTotal, removeIds, addIds, now } = {}) => {
+    const inv = (s.invoices || []).find((v) => v.no === no), errors = [], info = L.editInfo(s, no, now);
+    if (!inv) return { errors: ['noInvoice'] };
+    removeIds = removeIds || []; addIds = addIds || [];
+    if (!info.ok) errors.push(info.why);
+    const mine = s.items.filter((i) => i.invoice === no), keep = mine.filter((i) => !removeIds.includes(i.id)), add = addIds.map((id) => s.items.find((i) => i.id === id)).filter(Boolean);
+    if (removeIds.some((id) => !mine.some((i) => i.id === id))) errors.push('editNotOnInvoice');
+    if (add.length && !info.canAdd) errors.push('editNoAdd');
+    if (add.some((i) => i.invoice || L.isSold(i) || L.isHeld(i) || i.reservedFor)) errors.push('reserved');
+    if (add.some((i) => !String(i.desc || '').trim())) errors.push('noDesc');
+    const items = keep.concat(add);
+    if (!items.length) errors.push('editNoItems');
+    if (items.some((i) => L.effectivePrice(i) <= 0)) errors.push('noPrice');
+    const prev = num(inv.previouslyPaid), paidAll = paidTotal === undefined || paidTotal === null || String(paidTotal).trim() === '' ? prev + num(inv.amountPaid) : num(paidTotal), paying = r2(paidAll - prev);
+    if (paying < -0.004) errors.push('editPaidLow');
+    const landed = items.reduce((t, i) => t + L.itemCalc(s.batches.find((b) => b.id === i.batchId), i).landed, 0);
+    const totalSold = items.reduce((t, i) => t + L.effectivePrice(i), 0), delivery = num(inv.delivery), total = totalSold + delivery;
+    const raw = total - (paying + prev), tip = raw < 0 ? -raw : 0, balance = raw < 0 ? 0 : raw;
+    let k; if (prev === 0) k = paying - landed; else if (prev >= landed) k = paying; else k = paying + prev - landed;
+    const temp = k - tip, profit = temp < 0 ? 0 : temp, loss = temp < 0 ? temp : 0;
+    const groups = {}; items.forEach((i) => { const sz = String(i.size || '').trim(), key = i.desc + '|' + sz + '|' + L.effectivePrice(i); (groups[key] = groups[key] || { desc: String(i.desc || '').trim() + (sz ? ' · ' + sz : ''), price: L.effectivePrice(i), qty: 0 }).qty++; });
+    return { errors, info, items, keep, add, removed: mine.filter((i) => removeIds.includes(i.id)), lines: Object.values(groups), total: r2(total), paying: r2(Math.max(0, paying)), prev, paidAll: r2(paidAll), balance: r2(balance), tip: r2(tip), delivery, profit: r2(profit), loss: r2(loss) };
+  };
+  L.editInvoice = (s, no, opts) => {
+    const p = L.editPreview(s, no, opts); if (p.errors.length) throw fail(p.errors[0]);
+    const inv = s.invoices.find((v) => v.no === no), when = ((opts && opts.now) ? new Date(opts.now) : new Date()).toISOString();
+    inv.edits = (inv.edits || []).concat({ date: when, was: { total: inv.total, amountPaid: inv.amountPaid, balance: inv.balance, qty: inv.qty, items: s.items.filter((i) => i.invoice === no).map((i) => i.id) } });
+    p.removed.forEach((i) => putBack(s, i));
+    p.add.forEach((i, n) => { if (num(i.sold) <= 0) i.sold = r2(L.effectivePrice(i)); i.invoice = no; i.customer = inv.client; i.delivery = 0; });
+    inv.total = p.total; inv.amountPaid = p.paying; inv.balance = p.balance; inv.tip = p.tip; inv.profit = p.profit; inv.loss = p.loss;
+    inv.qty = p.items.length; inv.lines = p.lines; inv.desc = p.lines.map((l) => l.desc).join(', '); inv.corrected = when;
+    L.applyWaterfall(s, no);
+    return inv;
+  };
   L.deliveryOwing = (s, v) => { if (!v || v.updatedBy) return 0; const itemOwing = s.items.filter((i) => i.invoice === v.no).reduce((t, i) => t + num(i.owing), 0); return r2(Math.max(0, num(v.balance) - itemOwing)); };
   L.customerStats = (s) => {
     const names = new Set(s.customers);

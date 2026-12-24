@@ -571,3 +571,27 @@ console.log('sale price tests passed');
   assert.strictEqual(a.total, 250); assert.strictEqual(a.delivery, 50); assert.strictEqual(a.balance, 200);
   const b = L.recordPayment(s, a.no, 100, new Date()); assert.strictEqual(b.total, 250, 'later payments keep the delivery'); assert.strictEqual(b.balance, 100);
 }
+{ // editing an invoice: newest only, 7 days, items and amount
+  const s = L.defaultState(); L.createBatch(s, { store: 'X', count: 4, currency: 'USD', totalCost: 80, margin: 100 });
+  s.items.forEach((x, n) => { x.desc = 'T' + n; x.cost = 10; x.price = 100; x.status = 'Available'; });
+  const [i0, i1, i2, i3] = s.items, t0 = new Date('2026-12-01T10:00:00Z'), day = (n) => new Date(t0.getTime() + n * 86400000);
+  const a = L.createInvoice(s, { itemIds: [i0.id, i1.id], client: 'Ren', isNew: true, paying: 50, date: t0 });
+  assert.strictEqual(L.editInfo(s, a.no, day(2)).ok, true); assert.strictEqual(L.editInfo(s, a.no, day(2)).canAdd, true);
+  assert.strictEqual(L.editInfo(s, a.no, day(8)).why, 'editOld');
+  // fix the amount, remove one item, add another
+  const e = L.editInvoice(s, a.no, { paidTotal: '120', removeIds: [i1.id], addIds: [i2.id], now: day(1) });
+  assert.strictEqual(e.total, 200); assert.strictEqual(e.amountPaid, 120); assert.strictEqual(e.balance, 80);
+  assert.ok(!L.isSold(i1)); assert.strictEqual(i1.invoice, ''); assert.strictEqual(i2.invoice, a.no); assert.strictEqual(i2.customer, 'Ren');
+  assert.ok(e.corrected && e.edits.length === 1 && e.qty === 2);
+  assert.throws(() => L.editInvoice(s, a.no, { removeIds: [i0.id, i2.id], now: day(1) }), (x) => x.code === 'editNoItems');
+  assert.throws(() => L.editInvoice(s, a.no, { addIds: [i0.id], now: day(1) }), (x) => x.code === 'reserved');
+  // a payment makes an updated invoice: the old one locks, the new one cannot take new items but can drop items and fix the amount
+  const b = L.recordPayment(s, a.no, 30, day(2));
+  assert.strictEqual(L.editInfo(s, a.no, day(2)).why, 'editReplaced');
+  assert.strictEqual(L.editInfo(s, b.no, day(2)).canAdd, false);
+  assert.throws(() => L.editInvoice(s, b.no, { addIds: [i3.id], now: day(2) }), (x) => x.code === 'editNoAdd');
+  const f = L.editInvoice(s, b.no, { paidTotal: '170', now: day(2) });
+  assert.strictEqual(f.amountPaid, 50); assert.strictEqual(f.balance, 30);
+  assert.throws(() => L.editInvoice(s, b.no, { paidTotal: '100', now: day(2) }), (x) => x.code === 'editPaidLow');
+  assert.throws(() => L.editInvoice(s, b.no, { now: day(9) }), (x) => x.code === 'editOld');
+}
