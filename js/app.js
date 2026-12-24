@@ -1540,7 +1540,7 @@
     return `<div class="smwrap">${head}${kpis}${chart}${tiles}${empty}${highlights}${top}${owes}</div>`;
   }
   function SummaryMonth(y, m) {
-    const D = SM.month(state, y, m), loc = I.locale(I.getLang()), EV = SM.events(state, storeEvents()), evN = SM.eventDays(EV, y, m), peakDay = Math.max(1, ...evN), today = new Date();
+    const D = SM.month(state, y, m), loc = I.locale(I.getLang()), EV = (() => { try { return SM.events(state, storeEvents()); } catch (e) { return []; } })(), evN = SM.eventDays(EV, y, m), peakDay = Math.max(1, ...evN), today = new Date();
     const head = `<div class="smhead"><button data-act="sm-mnav" data-id="-1" aria-label="${t('sm.prevMonth')}">‹</button><b>${esc(smMonthLong(y, m))} ${y}</b><button data-act="sm-mnav" data-id="1" aria-label="${t('sm.nextMonth')}">›</button><span class="grow"></span>${smEye()}</div>`;
     const kpis = `<div class="smkg">${smKpi(t('sm.sales'), D.sales, 'sales', `<em>${D.nSales ? tn('sm.salesN', D.nSales) : t('sm.noSales')}</em>`)}${smKpi(t('sm.expenses'), D.expense, 'exp', `<em>${tn('sm.batchesN', D.batches.length)}</em>`)}${smKpi(t('sm.profit'), D.profit, D.profit < 0 ? 'neg' : 'pos')}${smKpi(t('sm.stillOwing'), D.owingTotal, 'owe', `<em>${tn('sm.customersN', D.oweList.length)}</em>`)}</div>`;
     const cells = []; for (let i = 0; i < D.firstWeekday; i++) cells.push('<span class="smd blank"></span>');
@@ -1571,7 +1571,7 @@
     const E = SM.dayDiary(EV, y, m, d), loc = I.locale(I.getLang()), who = (c) => { const pr = PE.byKey(state, c), nm = pr ? pr.name : clabel(c); return esc(nm); };
     const row = (ic, cls, title, sub, amt, attrs, pos) => `<button class="row tap smev" ${attrs || ''}><span class="ic ${cls}">${ic}</span><div class="grow"><b>${title}</b><small>${sub}</small></div>${amt != null ? `<b class="${pos ? 'good' : ''}">${pos ? '+ ' : ''}${money(amt)}</b>` : ''}</button>`;
     const inv = (no) => `data-act="view-inv" data-id="${esc(no)}"`, tm = (e) => e.at.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' });
-    const rows = E.list.map((e) => {
+    const rows = E.list.map((e) => { try {
       switch (e.kind) {
         case 'sold': return row('🛍️', 'ev-s', `${tn('ev.sold', e.qty)} · ${who(e.client)}${e.balance > 0.004 && !e.cancelled ? ` <span class="evtag">${t('ev.credit')}</span>` : ''}`, `${e.no} · ${e.cancelled ? t('ev.cancelledNow') : e.held ? t('ev.held') : e.handedSame ? t('ev.handed') : t('ev.soldPlain')}${e.paid > 0 ? ' · ' + t('ev.paidN', { amt: moneyText(e.paid) }) : ''}`, e.total, inv(e.no));
         case 'paid': return row('💵', 'ev-p', t('ev.payFrom', { name: who(e.client) }), `${t('sm.paidOn', { no: e.ref })}${e.off ? ' · ' + t('sm.paidOff') : ''}`, e.paid, inv(e.no), true);
@@ -1587,7 +1587,7 @@
         case 'trip': return row('🚚', 'ev-d', t('ev.handedTo', { name: esc(e.who) }), tn('sm.itemsN', e.qty), null, `data-act="order-open" data-id="${esc(e.id)}"`);
         default: return '';
       }
-    }).join('');
+    } catch (err) { return ''; } }).join('');
     return `<h2>${esc(new Date(y, m, d).toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>
       <div class="smkg sm3"><div class="smk"><small>${t('ev.events')}</small><b>${E.n}</b></div><div class="smk"><small>${t('ev.itemsSold')}</small><b>${E.items}</b></div><div class="smk pos"><small>${t('ev.moneyIn')}</small><b>${money(E.money)}</b></div></div>
       ${E.n ? `<div class="list smlist">${rows}</div><p class="muted small" style="margin:8px 2px">${t('ev.tapNote')}</p>` : `<p class="muted" style="text-align:center;margin:18px 0">${t('sm.nothingDay')}</p>`}
