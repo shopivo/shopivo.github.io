@@ -90,5 +90,39 @@
     return { y, m, d, paidTotal: r2(invs.reduce((a, v) => a + num(v.amountPaid), 0)), creditTotal: r2(sales.reduce((a, v) => a + v.balance, 0)), sales, payments, due, ordered, received, empty: !(sales.length || payments.length || due.length || ordered.length || received.length) };
   };
 
+
+  /* The diary: everything that happened, one entry each, dated. Built fresh from the saved data, so past days fill in by themselves.
+     kinds: sold, paid, deposit, handed, cancelled, returned, corrected, ordered(batch), received(batch), order(manual order placed), ocancel, store(online order), trip(store delivery).
+     extra = events the app adds from the online store, already shaped { at, kind, ... }. */
+  const Lg = () => root.Logic || require('./logic.js');
+  S.events = (s, extra) => {
+    const L = Lg(), out = [], push = (at, kind, o) => { const d = dt(at); if (d) out.push(Object.assign({ at: d, kind }, o)); };
+    s.invoices.forEach((v0) => {
+      const v = v0.void && v0.void.was ? Object.assign({}, v0, v0.void.was, { void: v0.void }) : v0;   // a cancelled invoice keeps what it was, so its day still shows it
+      if (!v.ref) {
+        const dl = L.delivery(s, v);
+        push(v.date, 'sold', { no: v.no, client: v.client, qty: num(v.qty), total: r2(v.total), paid: r2(v.amountPaid), balance: r2(v.balance), held: dl.held, handedSame: !dl.held && !!dl.at && dayKey(dt(dl.at)) === dayKey(dt(v.date)), cancelled: !!v.void });
+        if (!dl.held && dl.at && !v.void && dayKey(dt(dl.at)) !== dayKey(dt(v.date))) push(dl.at, 'handed', { no: v.no, client: v.client, qty: num(v.qty) });
+      } else if (num(v.amountPaid) > 0) push(v.date, 'paid', { no: v.no, ref: v.ref, client: v.client, paid: r2(v.amountPaid), off: !v.void && !v.updatedBy && num(v.balance) <= 0.004 });
+      (Array.isArray(v.edits) ? v.edits : []).forEach((e) => push(e.date, 'corrected', { no: v.no, client: v.client }));
+      if (v.void && v.void.date) push(v.void.date, v.void.kind === 'returned' ? 'returned' : 'cancelled', { no: v.no, client: v.client, total: r2(v.total) });
+    });
+    s.batches.forEach((b) => { push(b.datePurchased, 'ordered', { id: b.id, store: b.store, count: num(b.count), total: r2(expOf(b)) }); if (b.dateReceived) push(b.dateReceived, 'received', { id: b.id, store: b.store, count: num(b.count) }); });
+    (s.orders || []).filter((o) => !o.adopted).forEach((o) => {
+      push(o.createdAt, 'order', { id: o.id, code: o.code, client: o.client, qty: (o.rows || []).length });
+      (o.payments || []).forEach((p) => { if (num(p.amount) > 0) push(p.date || p.at, 'deposit', { id: o.id, code: o.code, client: o.client, amount: r2(p.amount) }); });
+      if (o.cancelledAt) push(o.cancelledAt, 'ocancel', { id: o.id, code: o.code, client: o.client });
+    });
+    (extra || []).forEach((e) => push(e.at, e.kind, e));
+    return out.sort((a, b) => a.at - b.at);
+  };
+  const inMonth = (e, y, m) => e.at.getFullYear() === y && e.at.getMonth() === m;
+  S.eventDays = (events, y, m) => { const days = new Date(y, m + 1, 0).getDate(), n = Array(days).fill(0); events.forEach((e) => { if (inMonth(e, y, m)) n[e.at.getDate() - 1]++; }); return n; };
+  S.dayDiary = (events, y, m, d) => {
+    const list = events.filter((e) => inMonth(e, y, m) && e.at.getDate() === d);
+    const money = list.reduce((a, e) => a + (e.kind === 'sold' ? e.paid : e.kind === 'paid' ? e.paid : e.kind === 'deposit' ? e.amount : 0), 0);
+    return { list, n: list.length, items: list.reduce((a, e) => a + (e.kind === 'sold' ? e.qty : 0), 0), money: r2(money) };
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = S; else root.Summary = S;
 })(typeof window !== 'undefined' ? window : globalThis);

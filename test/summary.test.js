@@ -55,3 +55,25 @@ console.log('summary tests passed');
   const d12 = S.day(s2, 2026, 9, 11, now); assert.equal(d12.due.length, 1); assert.equal(d12.due[0].client, 'Ann'); assert.equal(d12.due[0].overdue, false);
   assert.equal(S.day(s2, 2026, 9, 3, now).ordered.length, 1); assert.equal(S.day(s2, 2026, 9, 20, now).empty, true);
 })();
+
+// the diary: everything that happened, including unpaid sales, hand-overs and cancellations
+{
+  const L = require('../js/logic.js'), S = require('../js/summary.js'), assert = require('assert');
+  const s = L.defaultState(); L.createBatch(s, { store: 'X', count: 3, currency: 'USD', totalCost: 60, margin: 100 });
+  s.items.forEach((x, n) => { x.desc = 'T' + n; x.cost = 10; x.price = 100; x.status = 'Available'; });
+  L.createInvoice(s, { itemIds: [s.items[0].id], client: 'A', isNew: true, paying: 0, allowZero: true, held: true, date: new Date(2026, 11, 10, 12) });
+  assert(L.delivery(s, s.invoices[0]).held, 'a held invoice is held');
+  const b = L.createInvoice(s, { itemIds: [s.items[1].id], client: 'B', isNew: true, paying: 100, date: new Date(2026, 11, 11, 12) });
+  L.markHanded(s, 'INV00001', new Date(2026, 11, 14, 12));
+  assert(!L.delivery(s, s.invoices[0]).held && s.invoices[0].dueStart.startsWith('2026-12-14'), 'handed over keeps the day');
+  L.returnItems(s, b.no, [s.items[1].id], new Date(2026, 11, 13, 12), 'cancelled');
+  const ev = S.events(s), days = S.eventDays(ev, 2026, 11);
+  assert(days[9] === 1 && days[10] === 1 && days[12] === 1 && days[13] === 1, 'unpaid sale, paid sale, cancellation and hand-over each mark their day: ' + days.join(','));
+  const d11 = S.dayDiary(ev, 2026, 11, 11); assert(d11.items === 1 && d11.money === 100, 'a cancelled sale still shows on its own day');
+  assert(S.dayDiary(ev, 2026, 11, 10).money === 0 && S.dayDiary(ev, 2026, 11, 10).list[0].kind === 'sold' && S.dayDiary(ev, 2026, 11, 14).list[0].kind === 'handed', 'an unpaid sale is an event with no money, and its hand-over is its own event later');
+  // old invoices without the answer count as handed over on the sale day until checked
+  const o = L.defaultState(); L.createBatch(o, { store: 'X', count: 1, currency: 'USD', totalCost: 10, margin: 100 }); o.items[0].status = 'Available'; o.items[0].price = 50; o.items[0].desc = 'T';
+  const v = L.createInvoice(o, { itemIds: [o.items[0].id], client: 'Z', isNew: true, paying: 50, date: new Date(2026, 5, 1, 12) }); delete v.chk; delete v.held;
+  assert(L.unchecked(o).length === 1 && !L.delivery(o, v).held, 'unchecked and counted as handed over');
+  L.markHeld(o, v.no); assert(L.delivery(o, v).held && L.unchecked(o).length === 0, 'holding answers the question');
+}

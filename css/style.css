@@ -1749,3 +1749,14 @@ a.btn{display:flex!important;align-items:center;justify-content:center;text-alig
 .c2-top .c2-act{display:flex;align-items:center;gap:8px}.ed-btn{border:2px solid var(--warn,#e9b44c);color:var(--warn,#e9b44c);background:transparent;border-radius:22px;padding:6px 12px;font-weight:700;font-size:14px;min-height:0}.cp-inv.cv2.edt{box-shadow:inset 4px 0 0 var(--warn,#e9b44c)}
 
 .blr .rt .ed-btn.sm{margin-top:4px;padding:3px 10px;font-size:12px;border-width:1.5px}
+
+.ckrow{display:flex;align-items:center;gap:12px;border:2px solid var(--line);border-radius:16px;padding:10px 12px;margin:10px 0 0;cursor:pointer}.ckrow.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 10%,transparent)}
+.ckrow input{position:absolute;opacity:0;width:0;height:0}.ckrow .bx{width:26px;height:26px;border-radius:8px;border:2px solid var(--mute);color:transparent;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}.ckrow.on .bx{background:var(--brand);border-color:var(--brand);color:#fff}
+.ckrow b{display:block;font-size:15px}.ckrow small{color:var(--mute);font-size:12px}
+.hstate{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.hstate .pill{font-weight:700}
+.chkrow .seg{display:flex;gap:6px}.chkrow .seg button{border:2px solid var(--line);border-radius:16px;padding:6px 10px;font-size:13px;font-weight:700;background:transparent;color:inherit;min-height:0}.chkrow .seg .y{background:rgba(61,139,79,.25);border-color:#3d8b4f}.chkrow .seg .n{background:rgba(233,180,76,.25);border-color:#e9b44c}
+.ban{background:rgba(233,180,76,.18);border-radius:16px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+.smev .ic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;margin-right:2px}
+.ev-s{background:rgba(150,100,200,.25)}.ev-p{background:rgba(61,139,79,.28)}.ev-d{background:rgba(70,120,190,.28)}.ev-c{background:rgba(200,80,80,.28)}.ev-e,.ev-b,.ev-o{background:rgba(233,180,76,.25)}
+.evtag{display:inline-block;font-size:11px;border-radius:9px;padding:1px 7px;margin-left:6px;background:rgba(233,180,76,.25)}.smev b.good{color:#4caf6a}
+.smkg.sm3{grid-template-columns:1fr 1fr 1fr}

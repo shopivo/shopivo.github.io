@@ -396,7 +396,7 @@
   L.dueDays = (s) => { const n = Math.round(Number(s && s.settings && s.settings.dueDays)); return n >= 0 && n <= 365 ? n : 7; };
   // The last day to pay: the day the item is handed over is day one, so with 7 days the due date is the 7th day (6 days later).
   L.dueFrom = (s, start) => { const d = new Date(start); d.setDate(d.getDate() + Math.max(0, L.dueDays(s) - 1)); return d; };
-  L.createInvoice = (s, { itemIds, client, isNew, paying, date, allowZero, orderId, no, dueStart, delivery }) => {
+  L.createInvoice = (s, { itemIds, client, isNew, paying, date, allowZero, orderId, no, dueStart, delivery, held, dueOnDelivery }) => {
     const p = L.previewInvoice(s, { itemIds, client, paying, allowZero, orderId, delivery });
     if (p.errors.length) throw fail(p.errors[0]);
     client = L.canonicalName(s, client);
@@ -408,6 +408,7 @@
     else {
       // an item that has not arrived yet is not in the customer's hands: no due date runs until it is handed over
       start = dueStart === undefined ? (p.items.some((i) => i.status === 'In Transit') ? '' : d.toISOString()) : dueStart;
+      if (held && dueStart === undefined) start = dueOnDelivery === false ? d.toISOString() : '';   // holding the items: the due date waits for the hand-over, unless the owner chose otherwise
       due = L.dueFrom(s, start || d);
     }
     const inv = {
@@ -416,6 +417,7 @@
       delivery: r2(p.delivery), date: d.toISOString(), due: due.toISOString(), dueStart: start,
       qty: p.items.length, ref: p.ref, profit: p.profit, loss: p.loss, tip: r2(p.tip), updatedBy: '',
     };
+    if (!p.ref) { inv.chk = true; if (held) inv.held = true; }   // made with the hand-over question answered
     if (p.ref) { const old = s.invoices.find((v) => v.no === p.ref); if (old) old.updatedBy = inv.no; }
     s.invoices.push(inv); s.settings = s.settings || {}; s.settings.invoiceSeq = Math.max(num(s.settings.invoiceSeq), invN(inv.no));
     p.items.forEach((i) => { if (num(i.sold) <= 0) i.sold = r2(L.effectivePrice(i)); i.invoice = inv.no; i.customer = client; });
@@ -664,6 +666,27 @@
     L.applyWaterfall(s, no);
     return inv;
   };
+  // Delivery of a purchase: held (with the owner) or handed over, and the day. A purchase is its whole chain of invoices, so the answer is read from the chain.
+  L.delivery = (s, v) => {
+    const chain = L.invoiceChain(s, v.no).filter((x) => !x.void), last = chain[chain.length - 1] || v, root = chain[0] || v, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    const held = chain.some((x) => x.held === true) || (own(last, 'dueStart') && !last.dueStart);
+    const at = chain.map((x) => x.handedAt).find(Boolean) || last.dueStart || root.date;
+    return { held, at: held ? null : at, checked: chain.some((x) => x.chk === true) || chain.some((x) => x.handedAt) };
+  };
+  L.markHanded = (s, no, date) => {
+    const chain = L.invoiceChain(s, no).filter((x) => !x.void); if (!chain.length) throw fail('noInvoice');
+    const d = date || new Date(), iso = d.toISOString(), last = chain[chain.length - 1], wasHeld = L.delivery(s, last).held;
+    chain.forEach((x) => { x.held = false; x.handedAt = iso; x.chk = true; if (!x.dueStart) x.dueStart = iso; });
+    if (wasHeld && !last.updatedBy && num(last.balance) > 0.004) last.due = L.dueFrom(s, d).toISOString();
+    return last;
+  };
+  L.markHeld = (s, no) => {
+    const chain = L.invoiceChain(s, no).filter((x) => !x.void); if (!chain.length) throw fail('noInvoice');
+    chain.forEach((x) => { x.held = true; delete x.handedAt; x.chk = true; });
+    return chain[chain.length - 1];
+  };
+  // old purchases whose hand-over was never answered (made before the question existed)
+  L.unchecked = (s) => s.invoices.filter((v) => !v.ref && !v.void && !L.delivery(s, v).checked);
   L.deliveryOwing = (s, v) => { if (!v || v.updatedBy) return 0; const itemOwing = s.items.filter((i) => i.invoice === v.no).reduce((t, i) => t + num(i.owing), 0); return r2(Math.max(0, num(v.balance) - itemOwing)); };
   L.customerStats = (s) => {
     const names = new Set(s.customers);

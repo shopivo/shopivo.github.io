@@ -101,7 +101,7 @@
   }
   let stockBatch = null, stockFilter = 'All';
   let selected = new Set();
-  let invForm = { client: '', paying: '', delivery: '' };
+  let invForm = { client: '', paying: '', delivery: '', held: false, dod: true };
   let sheetClose = null, toastTimer;
   let syncHistory = () => {};
   let syncKeyboard = () => {};
@@ -403,7 +403,7 @@
     if (ordSel && !(tab === 'more' && moreView === 'orders')) { ordSel = null; syncHistory(); } ordSelSync();
     closeTopMenu();
     cleanSelected();
-    const moreTitles = { deliveries: 'more.deliveries', orders: 'more.orders', batches: 'more.batches', invoices: 'title.invoices', items: 'title.items', summary: 'title.summary', settings: 'title.settings' };
+    const moreTitles = { deliveries: 'more.deliveries', orders: 'more.orders', batches: 'more.batches', invoices: 'title.invoices', items: 'title.items', summary: 'title.summary', settings: 'title.settings', chkdel: 'chk.title' };
     const titles = { home: bizName(), stock: stockBatch && stockFilter !== 'NoPrice' ? bl(stockBatch) : t('nav.stock'), sell: moreView === 'invoice' ? (pendingOrder ? t('ord.confirmTitle') : t('sell.newInv')) : t('nav.sell'), people: t('cu.title'), promote: t('nav.promote'), more: moreView ? (moreView.startsWith('set-') ? { 'set-theme': t('set.theme'), 'set-business': t('set.business'), 'set-invdesign': t('set.invDesign'), 'set-backup': t('set.backupRow'), 'set-about': t('set.storageRow'), 'set-plans': t('pl.admT'), 'set-paycfg': t('pay.cfgT'), 'set-terms': t('tp.termsT'), 'set-privacy': t('tp.privT'), 'set-password': t('acct.chPw') }[moreView] : t(moreTitles[moreView.replace(/^summary-.*/, 'summary')])) : t('nav.more') };
     $('#title').textContent = titles[tab];
     $('#back').hidden = !((tab === 'more' || tab === 'sell') && moreView);
@@ -826,7 +826,8 @@
     }
     return `<div class="sx"><div class="steps"><button type="button" class="on" data-act="sx-go" data-id="items">① ${t('sell.s1')}</button><button type="button" class="${client ? 'on' : ''}" data-act="sx-go" data-id="customer">② ${t('sell.s2')}</button><button type="button" class="${client ? 'on' : ''}" data-act="sx-go" data-id="pay">③ ${t('sell.s3')}</button></div>
       <h4 id="sx-items"><span>${t('sell.items', { n: items.length })}</span>${fromOrder ? '' : `<span class="tapedit">${t('sell.tapEdit')}</span>`}</h4>
-      <div class="card">${items.map(row).join('')}<div class="sub"><span>${t('sell.subtotal')}</span><b>${money(sub)}</b></div>${pendingOrder ? '' : `<div class="dlrow"><label for="dlvfee"><span>🚚 ${t('sell.delivery')}</span><small>${t('sell.deliveryNote')}</small></label><div class="in"><span>TT$</span><input id="dlvfee" name="delivery" type="text" inputmode="decimal" value="${esc(invForm.delivery)}" placeholder="0.00"></div></div>`}</div>
+      <div class="card">${items.map(row).join('')}<div class="sub"><span>${t('sell.subtotal')}</span><b>${money(sub)}</b></div>${pendingOrder ? '' : `<div class="dlrow"><label for="dlvfee"><span>🚚 ${t('sell.delivery')}</span><small>${t('sell.deliveryNote')}</small></label><div class="in"><span>TT$</span><input id="dlvfee" name="delivery" type="text" inputmode="decimal" value="${esc(invForm.delivery)}" placeholder="0.00"></div></div>
+        <label class="ckrow ${invForm.held ? '' : 'on'}"><input type="checkbox" id="hnd" ${invForm.held ? '' : 'checked'}><span class="bx">✓</span><span><b>${t('hand.ck')}</b><small>${invForm.held ? t('hand.ckOff') : t('hand.ckOn')}</small></span></label>${invForm.held ? `<label class="ckrow ${invForm.dod ? 'on' : ''}"><input type="checkbox" id="dod" ${invForm.dod ? 'checked' : ''}><span class="bx">✓</span><span><b>${t('hand.dod')}</b><small>${t('hand.dodSub')}</small></span></label>` : ''}`}</div>
       <button type="button" class="qsadd" data-act="quick-sale">⚡ ${t('qs.add')}</button>
       <h4 id="sx-customer"><span>${t('sell.customer')}</span></h4>
       ${orderCustomerCard() || `<div class="card"><div class="srch"><span>🔍</span><input id="client" name="client" value="${esc(invForm.client)}" placeholder="${t('sell.customerPh')}" autocomplete="off" enterkeyhint="done"></div><div class="people" id="combolist">${chipRows(invForm.client)}</div></div>`}
@@ -1295,6 +1296,7 @@
 
   function More() {
     if (moreView === 'invoices') return InvoiceLog();
+    if (moreView === 'chkdel') return CheckDelivered();
     if (moreView === 'items') return ItemLog();
     if (moreView === 'batches') return BatchLog();
     if (moreView === 'orders') return OrderLog();
@@ -1304,7 +1306,7 @@
     if (moreView && moreView.startsWith('set-')) return SettingsPage();
     const go = (v, icon, label, sub) => `<button class="row tap" data-act="more" data-id="${v}"><span style="font-size:22px">${icon}</span><div class="grow"><b>${label}</b><small>${sub}</small></div><span class="chev">›</span></button>`;
     const act = (a, icon, label, sub, bad) => `<button class="row tap" data-act="${a}"><span style="font-size:22px">${icon}</span><div class="grow"><b${bad ? ' class="bad"' : ''}>${label}</b><small>${sub}</small></div></button>`;
-    return `<div class="list">${act('mb-open', '🏢', t('mb.title'), t('mb.sub'))}${(() => { const cs = L.customerStats(state); return `<button class="row tap" data-act="goto-customers"><span style="font-size:22px">👥</span><div class="grow"><b>${t('cu.title')}</b><small>${tn('cu.n', cs.length) + ' · ' + tn('cu.owe', cs.filter((c) => c.owing > 0).length)}</small></div><span class="chev">›</span></button>`; })()}${go('invoices', '🧾', t('more.invoices'), t('more.invoicesSub', { n: state.invoices.length }))}${can('orders') ? go('deliveries', '🚚', t('more.deliveries'), t('more.deliveriesSub', { n: window.Store ? Store.orders().filter((o) => o.status === 'confirmed' && o.option === 'delivery').length : 0 })) : ''}${can('orders') ? go('orders', '🛍️', t('more.orders'), tn('more.ordersSub', window.Store ? Store.orders().length : 0)) : ''}${go('batches', '📦', t('more.batches'), tn('more.batchesSub', state.batches.length))}${go('items', '📋', t('more.items'), tn('more.itemsSub', state.items.length))}
+    return `<div class="list">${act('mb-open', '🏢', t('mb.title'), t('mb.sub'))}${(() => { const cs = L.customerStats(state); return `<button class="row tap" data-act="goto-customers"><span style="font-size:22px">👥</span><div class="grow"><b>${t('cu.title')}</b><small>${tn('cu.n', cs.length) + ' · ' + tn('cu.owe', cs.filter((c) => c.owing > 0).length)}</small></div><span class="chev">›</span></button>`; })()}${go('invoices', '🧾', t('more.invoices'), t('more.invoicesSub', { n: state.invoices.length }))}${(() => { const n = uncheckedInv().length; return n ? go('chkdel', '📋', t('chk.title'), tn('chk.sub', n)) : ''; })()}${can('orders') ? go('deliveries', '🚚', t('more.deliveries'), t('more.deliveriesSub', { n: window.Store ? Store.orders().filter((o) => o.status === 'confirmed' && o.option === 'delivery').length : 0 })) : ''}${can('orders') ? go('orders', '🛍️', t('more.orders'), tn('more.ordersSub', window.Store ? Store.orders().length : 0)) : ''}${go('batches', '📦', t('more.batches'), tn('more.batchesSub', state.batches.length))}${go('items', '📋', t('more.items'), tn('more.itemsSub', state.items.length))}
       ${can('costs') ? go('summary', '📈', t('more.summary'), t('more.summarySub')) : ''}${act('words-open', '🔤', t('words.title'), t('words.sub'))}${go('settings', '⚙️', t('more.settings'), t('more.settingsSub'))}</div>
       ${isStandalone() ? '' : `<div class="list" style="margin-top:8px"><button class="row tap" data-act="install-guide"><span style="font-size:22px">📲</span><div class="grow"><b>${t('more.install')}</b><small>${isIOS ? t('more.installIOS') : t('more.installOther')}</small></div><span class="chev">›</span></button></div>`}
       ${cloud.signedIn ? `<div class="list" style="margin-top:8px"><button class="row tap" data-act="acct-out"><span style="font-size:22px">🚪</span><div class="grow"><b>${t('acct.signOut')}</b><small>${esc(cloud.email || '')}</small></div></button></div>` : ''}
@@ -1538,15 +1540,15 @@
     return `<div class="smwrap">${head}${kpis}${chart}${tiles}${empty}${highlights}${top}${owes}</div>`;
   }
   function SummaryMonth(y, m) {
-    const D = SM.month(state, y, m), loc = I.locale(I.getLang()), peakDay = Math.max(1, ...D.cal.map((c) => c.sales)), today = new Date();
+    const D = SM.month(state, y, m), loc = I.locale(I.getLang()), EV = SM.events(state, storeEvents()), evN = SM.eventDays(EV, y, m), peakDay = Math.max(1, ...evN), today = new Date();
     const head = `<div class="smhead"><button data-act="sm-mnav" data-id="-1" aria-label="${t('sm.prevMonth')}">‹</button><b>${esc(smMonthLong(y, m))} ${y}</b><button data-act="sm-mnav" data-id="1" aria-label="${t('sm.nextMonth')}">›</button><span class="grow"></span>${smEye()}</div>`;
     const kpis = `<div class="smkg">${smKpi(t('sm.sales'), D.sales, 'sales', `<em>${D.nSales ? tn('sm.salesN', D.nSales) : t('sm.noSales')}</em>`)}${smKpi(t('sm.expenses'), D.expense, 'exp', `<em>${tn('sm.batchesN', D.batches.length)}</em>`)}${smKpi(t('sm.profit'), D.profit, D.profit < 0 ? 'neg' : 'pos')}${smKpi(t('sm.stillOwing'), D.owingTotal, 'owe', `<em>${tn('sm.customersN', D.oweList.length)}</em>`)}</div>`;
     const cells = []; for (let i = 0; i < D.firstWeekday; i++) cells.push('<span class="smd blank"></span>');
-    D.cal.forEach((c) => { const lv = c.sales > 0 ? Math.min(4, 1 + Math.floor(c.sales / peakDay * 3.999)) : 0, isToday = y === today.getFullYear() && m === today.getMonth() && c.d === today.getDate();
-      cells.push(`<button class="smd lv${lv}${c.over ? ' over' : c.due ? ' due' : ''}${smDay === c.d ? ' sel' : ''}${isToday ? ' today' : ''}" data-act="sm-day" data-id="${c.d}" aria-label="${c.d}"><b>${c.d}</b>${c.n ? `<i>${c.n}</i>` : ''}</button>`); });
+    D.cal.forEach((c) => { const n = evN[c.d - 1], lv = n > 0 ? Math.min(4, 1 + Math.floor(n / peakDay * 3.999)) : 0, isToday = y === today.getFullYear() && m === today.getMonth() && c.d === today.getDate();
+      cells.push(`<button class="smd lv${lv}${smDay === c.d ? ' sel' : ''}${isToday ? ' today' : ''}" data-act="sm-day" data-id="${c.d}" aria-label="${c.d}"><b>${c.d}</b>${n ? `<i>${n}</i>` : ''}</button>`); });
     const calendar = `<h2>${t('sm.calendar')}</h2><div class="smcal"><div class="smwd">${Array.from({ length: 7 }, (_, i) => `<span>${esc(smWd(i, 'narrow'))}</span>`).join('')}</div><div class="smgrid">${cells.join('')}</div></div>
-      <div class="smleg"><span class="muted">${D.activeDays ? tn('sm.daysSold', D.activeDays) : ''}${D.bestDay ? ' · ' + t('sm.bestDay', { d: D.bestDay.d }) : ''}</span><span><i class="du"></i>${t('sm.legDue')}</span><span><i class="ov"></i>${t('sm.legOver')}</span></div>`;
-    if (smDay) return `<div class="smwrap">${head}${calendar}${SummaryDay(y, m, smDay)}</div>`;   // a day is chosen: only that day, nothing from the rest of the month
+      <div class="smleg"><span class="muted">${evN.some((x) => x) ? tn('sm.daysActive', evN.filter((x) => x).length) + ' · ' : ''}${t('sm.evLegend')}</span></div>`;
+    if (smDay) return `<div class="smwrap">${head}${calendar}${SummaryDay(y, m, smDay, EV)}</div>`;   // a day is chosen: only that day, nothing from the rest of the month
     const day = '';
     const paid = D.paidList.length ? `<h2>${t('sm.whoPaid')} <span class="smday">${D.paidList.length}</span></h2><div class="list smlist">${D.paidList.map((c) => `<button class="row tap" data-act="customer" data-id="${esc(c.client)}"><div class="grow"><b>${esc(clabel(c.client))}</b><small>${tn('sm.paymentsN', c.n)}</small></div><b>${money(c.paid)}</b></button>`).join('')}</div>` : '';
     const owes = D.oweList.length ? `<h2>${t('sm.whoOwes')} <span class="smday">${D.oweList.length}</span></h2><div class="list smlist">${D.oweList.map((c) => `<button class="row tap" data-act="customer" data-id="${esc(c.client)}"><div class="grow"><b>${esc(clabel(c.client))}</b><small>${tn('sm.invoicesN', c.n)}</small></div><b class="bad">${money(c.owing)}</b></button>`).join('')}</div>` : '';
@@ -1555,19 +1557,49 @@
     const invs = all.length ? `<h2>${t('sm.allInvoices')} <span class="smday">${all.length}</span></h2><div class="list">${all.map(invoiceRow).join('')}</div>` : `<p class="muted" style="text-align:center;margin:18px 0">${t('sm.emptyMonth')}</p>`;
     return `<div class="smwrap">${head}${kpis}${calendar}${day}${paid}${owes}${bts}${invs}</div>`;
   }
-  // One day: what was paid and sold on credit, what was due, the sales, the payments received and the batches. Only that day.
-  function SummaryDay(y, m, d) {
-    const E = SM.day(state, y, m, d), loc = I.locale(I.getLang()), pill = (cls, txt) => `<span class="pill ${cls}">${txt}</span>`;
-    const person = (c) => { const pr = PE.byKey(state, c), who = esc(pr ? pr.name : clabel(c)); return who; };
-    const sec = (title, n, body) => (n ? `<h2 class="smsub">${title} <span class="smday">${n}</span></h2><div class="list smlist">${body}</div>` : '');
-    const dueRows = E.due.map((x) => `<button class="row tap" data-act="rec-go" data-id="${x.no}"><div class="grow"><b>${person(x.client)}</b><small>${x.no}</small></div><div class="end"><b>${money(x.balance)}</b>${pill(x.overdue ? 'Owing late' : 'Owing', x.overdue ? t('due.overdue') : x.today ? t('due.today') : t('sm.dueLbl'))}</div></button>`).join('');
-    const saleRows = E.sales.map((x) => `<button class="row tap" data-act="view-inv" data-id="${x.no}"><div class="grow"><b>${person(x.client)}</b><small>${x.no} · ${esc(descEn(x.desc))}</small></div><div class="end"><b>${money(x.total)}</b>${x.balance > 0.004 ? pill('Owing', t('sm.owesN', { amt: moneyText(x.balance) })) : pill('Paid', t('status.Paid'))}</div></button>`).join('');
-    const payRows = E.payments.map((x) => `<button class="row tap" data-act="view-inv" data-id="${x.no}"><div class="grow"><b>${person(x.client)}</b><small>${t('sm.paidOn', { no: x.ref })}</small></div><div class="end"><b>${money(x.paid)}</b>${x.balance <= 0.004 ? pill('Paid', t('sm.paidOff')) : pill('Owing', t('sm.owesN', { amt: moneyText(x.balance) }))}</div></button>`).join('');
-    const batRows = E.ordered.map((b) => `<button class="row tap" data-act="batch" data-id="${b.id}"><div class="grow"><b>${esc(blShort(b.id))} · ${esc(b.store)}</b><small>${t('sm.orderedDay')} · ${tn('sm.itemsN', b.count)}</small></div><b>${money(b.total)}</b></button>`).join('') + E.received.map((b) => `<button class="row tap" data-act="batch" data-id="${b.id}"><div class="grow"><b>${esc(blShort(b.id))} · ${esc(b.store)}</b><small>${t('sm.receivedDay')} · ${tn('sm.itemsN', b.count)}</small></div></button>`).join('');
+  // The online store's orders and deliveries as diary entries (the app's own data holds the rest).
+  function storeEvents() {
+    const out = [];
+    try { (Store.orders() || []).forEach((o) => { const ms = (x) => (x && x.toMillis ? x.toMillis() : x && x.seconds ? x.seconds * 1000 : Number(x) || 0), who = o.name || o.code || '';
+      if (ms(o.createdAt)) out.push({ at: ms(o.createdAt), kind: 'store', id: o.id, who, qty: (o.items || []).length });
+      const tr = tripsOf(o); tr.forEach((x) => { if (x.at) out.push({ at: Number(x.at), kind: 'trip', id: o.id, who, qty: (x.ids || []).length }); });
+      if (!tr.length && o.status === 'done' && ms(o.doneAt)) out.push({ at: ms(o.doneAt), kind: 'trip', id: o.id, who, qty: (o.items || []).length }); }); } catch (e) { /* the store is not loaded */ }
+    return out;
+  }
+  // One day: a plain diary of what happened, in time order. Nothing about who still owes.
+  function SummaryDay(y, m, d, EV) {
+    const E = SM.dayDiary(EV, y, m, d), loc = I.locale(I.getLang()), who = (c) => { const pr = PE.byKey(state, c), nm = pr ? pr.name : clabel(c); return esc(nm); };
+    const row = (ic, cls, title, sub, amt, attrs, pos) => `<button class="row tap smev" ${attrs || ''}><span class="ic ${cls}">${ic}</span><div class="grow"><b>${title}</b><small>${sub}</small></div>${amt != null ? `<b class="${pos ? 'good' : ''}">${pos ? '+ ' : ''}${money(amt)}</b>` : ''}</button>`;
+    const inv = (no) => `data-act="view-inv" data-id="${esc(no)}"`, tm = (e) => e.at.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' });
+    const rows = E.list.map((e) => {
+      switch (e.kind) {
+        case 'sold': return row('🛍️', 'ev-s', `${tn('ev.sold', e.qty)} · ${who(e.client)}${e.balance > 0.004 && !e.cancelled ? ` <span class="evtag">${t('ev.credit')}</span>` : ''}`, `${e.no} · ${e.cancelled ? t('ev.cancelledNow') : e.held ? t('ev.held') : e.handedSame ? t('ev.handed') : t('ev.soldPlain')}${e.paid > 0 ? ' · ' + t('ev.paidN', { amt: moneyText(e.paid) }) : ''}`, e.total, inv(e.no));
+        case 'paid': return row('💵', 'ev-p', t('ev.payFrom', { name: who(e.client) }), `${t('sm.paidOn', { no: e.ref })}${e.off ? ' · ' + t('sm.paidOff') : ''}`, e.paid, inv(e.no), true);
+        case 'deposit': return row('💵', 'ev-p', t('ev.depFrom', { name: who(e.client) }), e.code, e.amount, `data-act="mo-open" data-id="${esc(e.id)}"`, true);
+        case 'handed': return row('🚚', 'ev-d', t('ev.handedTo', { name: who(e.client) }), `${tn('sm.itemsN', e.qty)} · ${e.no}`, null, inv(e.no));
+        case 'cancelled': case 'returned': return row('↩', 'ev-c', t(e.kind === 'returned' ? 'ev.returned' : 'ev.cancelled', { name: who(e.client) }), e.no, e.total, inv(e.no));
+        case 'corrected': return row('✎', 'ev-e', t('ev.corrected', { name: who(e.client) }), e.no, null, inv(e.no));
+        case 'ordered': return row('🛒', 'ev-b', `${t('ev.ordered')} · ${esc(blShort(e.id))}`, `${esc(e.store)} · ${tn('sm.itemsN', e.count)}`, e.total, `data-act="batch" data-id="${esc(e.id)}"`);
+        case 'received': return row('📦', 'ev-b', `${t('ev.received')} · ${esc(blShort(e.id))}`, `${esc(e.store)} · ${tn('sm.itemsN', e.count)}`, null, `data-act="batch" data-id="${esc(e.id)}"`);
+        case 'order': return row('📝', 'ev-o', t('ev.orderFor', { name: who(e.client) }), e.code, null, `data-act="mo-open" data-id="${esc(e.id)}"`);
+        case 'ocancel': return row('↩', 'ev-c', t('ev.orderCancelled', { name: who(e.client) }), e.code, null, `data-act="mo-open" data-id="${esc(e.id)}"`);
+        case 'store': return row('🛒', 'ev-o', t('ev.storeOrder', { name: esc(e.who) }), tn('sm.itemsN', e.qty), null, `data-act="order-open" data-id="${esc(e.id)}"`);
+        case 'trip': return row('🚚', 'ev-d', t('ev.handedTo', { name: esc(e.who) }), tn('sm.itemsN', e.qty), null, `data-act="order-open" data-id="${esc(e.id)}"`);
+        default: return '';
+      }
+    }).join('');
     return `<h2>${esc(new Date(y, m, d).toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>
-      <div class="smkg">${smKpi(t('sm.paidDay'), E.paidTotal, 'pos')}${smKpi(t('sm.creditDay'), E.creditTotal, 'owe')}</div>
-      ${E.empty ? `<p class="muted" style="text-align:center;margin:18px 0">${t('sm.nothingDay')}</p>` : ''}${sec(t('sm.dueSec'), E.due.length, dueRows)}${sec(t('sm.salesMade'), E.sales.length, saleRows)}${sec(t('sm.paymentsIn'), E.payments.length, payRows)}${sec(t('sm.batchesDay'), E.ordered.length + E.received.length, batRows)}
+      <div class="smkg sm3"><div class="smk"><small>${t('ev.events')}</small><b>${E.n}</b></div><div class="smk"><small>${t('ev.itemsSold')}</small><b>${E.items}</b></div><div class="smk pos"><small>${t('ev.moneyIn')}</small><b>${money(E.money)}</b></div></div>
+      ${E.n ? `<div class="list smlist">${rows}</div><p class="muted small" style="margin:8px 2px">${t('ev.tapNote')}</p>` : `<p class="muted" style="text-align:center;margin:18px 0">${t('sm.nothingDay')}</p>`}
       <button class="btn smwhole" data-act="sm-day" data-id="${d}">${t('sm.wholeMonth')}</button>`;
+  }
+
+  const uncheckedInv = () => L.unchecked(state).filter((v) => !orderOfInvoice(v.no));
+  // Old purchases made before the hand-over question existed: answer once for each (until then they count as handed over on the sale day).
+  function CheckDelivered() {
+    const list = uncheckedInv().sort((a, b) => new Date(b.date) - new Date(a.date));
+    if (!list.length) return `<p class="muted" style="text-align:center;margin:28px 0">${t('chk.none')}</p>`;
+    return `<div class="ban">${tn('chk.banner', list.length)}</div><div class="list">${list.map((v) => { const held = L.delivery(state, v).held; return `<div class="row chkrow"><div class="grow" data-act="view-inv" data-id="${v.no}"><b>${esc(v.no)} · ${esc(clabel(v.client))}</b><small>${day(v.date)} · ${tn('notif.items', Number(v.qty) || 0)} · ${money(v.total)}</small></div><div class="seg"><button class="${held ? '' : 'y'}" data-act="chk-set" data-id="${v.no}" data-v="1">${t('chk.delivered')}</button><button class="${held ? 'n' : ''}" data-act="chk-set" data-id="${v.no}" data-v="0">${t('chk.holding')}</button></div></div>`; }).join('')}</div><button class="btn primary" style="margin-top:12px" data-act="chk-all">${t('chk.all')}</button>`;
   }
 
   /* Settings is a list; each row opens its own page (moreView 'set-...'). The gear opens it, and closes it again. */
@@ -3498,7 +3530,7 @@
         <div class="inv-sum">${stampKind(v) && !v0.void ? `<img class="stamp" src="${stampURL(v)}" alt="${ti('doc.stampAlt')}">` : ''}<div class="inv-tot">${totRows(v, sub).map(([k, val]) => `<div><span>${ti(k)}</span><b>${invMoney(val)}</b></div>`).join('')}<div class="due"><span>${ti('doc.balance')}</span><b>${invMoney(v.balance)}</b></div></div>${(() => { const nt = invNote(v); return nt ? `<div class="inv-note"><b>${esc(nt[0])}</b><span>${esc(nt[1])}</span></div>` : ''; })()}</div>
         <div class="inv-terms"><b>${ti('doc.terms')}</b><span>${ti('doc.thanks')}</span></div></div><div class="inv-foot"></div></div></div>
       <div class="muted small" style="margin-top:8px">${t('invUI.status')} <span class="pill ${st}">${invStLabel(st)}</span>${v.by ? ` · ${t('inv.by', { name: esc(v.by) })}` : ''}${v.refundDue > 0 ? ` <b class="bad">${t('ret.refundDue', { amount: money(v.refundDue) })}</b>` : ''}${v.balance > 0 && !v.updatedBy && !v0.void ? ` <button class="pay-btn" data-act="pay-inv" data-id="${v.no}" data-back="inv" style="margin-left:6px">${t('pay.btn')}</button>` : ''}${!v0.void && v.profit ? `<span class="costonly"> · ${t('invUI.profit')} ${money(v.profit)}</span>` : ''}${!v0.void && v.loss ? `<span class="costonly"> · ${t('invUI.loss')} ${money(v.loss)}</span>` : ''}${!v0.void && v.tip ? `<span class="costonly"> · ${t('invUI.tip')} ${money(v.tip)}</span>` : ''}</div>
-      ${isLatest && !v0.void && !L.dueStarted(v) && !orderOfInvoice(v0.no) && v.balance > 0.004 ? `<div class="hdue"><p class="muted small">${t('ih.onDeliveryNote')}</p><div class="hdbtns"><button class="btn primary" data-act="inv-handed" data-id="${v.no}" data-how="delivery">${t('mo.delivered')}</button><button class="btn primary" data-act="inv-handed" data-id="${v.no}" data-how="pickup">${t('mo.pickedUp')}</button></div></div>` : ''}
+      ${isLatest && !v0.void && !L.dueStarted(v) && !orderOfInvoice(v0.no) && v.balance > 0.004 ? `<div class="hdue"><p class="muted small">${t('ih.onDeliveryNote')}</p><div class="hdbtns"><button class="btn primary" data-act="inv-handed" data-id="${v.no}" data-how="delivery">${t('mo.delivered')}</button><button class="btn primary" data-act="inv-handed" data-id="${v.no}" data-how="pickup">${t('mo.pickedUp')}</button></div></div>` : ''}${isLatest && !v0.void && !orderOfInvoice(v0.no) ? (() => { const dl = L.delivery(state, v0), showHand = !(!L.dueStarted(v) && v.balance > 0.004); return dl.held ? `<div class="hdue hstate"><span class="pill s-hold">📦 ${t('hand.holding')}</span>${showHand ? `<button class="btn primary" data-act="inv-hand" data-id="${v.no}">🚚 ${t('hand.mark')}</button>` : ''}</div>` : `<div class="hdue hstate"><span class="pill s-done">🚚 ${t('hand.handedOn', { d: day(dl.at) })}</span>${dl.checked && Date.now() - new Date(dl.at).getTime() < 7 * 86400000 ? `<button class="btn" data-act="inv-unhand" data-id="${v.no}">${t('hand.undo')}</button>` : ''}</div>`; })() : ''}
       ${hist}${thumbs}${spotRow}
       ${(() => { const who = esc(clabel(v.client || '')), k = autoActive() ? knownLang(v.no, v.client) : invoiceLang(); return `<p class="muted small sendnote">${autoActive() ? (k ? t('inv.sendAuto', { lang: I.LANGS[k]['lang.name'], who }) : t('inv.sendAsk', { who })) : t('inv.sendFixed', { lang: I.LANGS[k]['lang.name'] })}</p>`; })()}<div class="b22"><button class="btn primary" data-act="share-pdf" data-id="${v.no}">${t('invUI.shareBtn')}</button><button class="btn primary" data-act="download-pdf" data-id="${v.no}">${t('invUI.download')}</button>
       ${(() => { const ei = isLatest && !v0.void ? L.editInfo(state, v0.no) : null; return ei && ei.ok ? `<button class="btn rs span2 eibtn" data-act="inv-edit" data-id="${v0.no}">✎ ${t('ei.btn')} <small>· ${tn('ei.left', ei.daysLeft)}</small></button>` : (isLatest && !v0.void ? `<p class="muted small span2 eilockn">🔒 ${t('ei.locked')}</p>` : ''); })()}${(() => { const rr = isLatest && !v0.void && state.items.some((x) => x.invoice === v.no), cc = isLatest && !v0.void; return (rr ? `<button class="btn rs ${cc ? '' : 'span2'}" data-act="return-open" data-id="${v.no}">↩ ${t('ret.btn')}</button>` : '') + (cc ? `<button class="btn rs ${rr ? '' : 'span2'}" data-act="del-inv" data-id="${v.no}">${t('invUI.cancel')}</button>` : ''); })()}${v.void && v.void.kind === 'cancelled' && v.void.items ? `<button class="btn primary span2" data-act="inv-restore" data-id="${v.no}">↺ ${t('inv.restore')}</button>` : ''}<button class="btn slim span2" data-act="close">${t('btn.close')}</button></div>`, null, true);
@@ -4345,7 +4377,7 @@
   }
   function invHandedOk(no) {
     const v = state.invoices.find((x) => x.no === no); if (!v || v.updatedBy || v.void) return; const amt = parseAmt(($('#hand-recv') || {}).value), now = new Date();
-    try { v.dueStart = now.toISOString(); v.due = L.dueFrom(state, now).toISOString(); let last = v; if (amt > 0) { last = L.recordPayment(state, no, amt); if (sharedBusiness()) last.by = myName(); } save(); closeSheet(); render(); toast(last.balance > 0.004 ? t('ih.handedDone', { d: new Date(last.due).toLocaleDateString(I.locale(I.getLang()), { day: 'numeric', month: 'short' }) }) : t('ih.handedPaid')); setTimeout(() => sheetInvoice(last.no), 80); }
+    try { L.markHanded(state, no, now); let last = v; if (amt > 0) { last = L.recordPayment(state, no, amt); if (sharedBusiness()) last.by = myName(); } save(); closeSheet(); render(); toast(last.balance > 0.004 ? t('ih.handedDone', { d: new Date(last.due).toLocaleDateString(I.locale(I.getLang()), { day: 'numeric', month: 'short' }) }) : t('ih.handedPaid')); setTimeout(() => sheetInvoice(last.no), 80); }
     catch (e) { return toast('⚠️ ' + errMsg(e)); }
   }
   function handSheet(kind, id, how) {
@@ -5644,8 +5676,8 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
           if (po) return resolveOrderCustomer(po).then((k) => { if (!k) return; invForm.client = k; const b = document.createElement('button'); b.dataset.act = 'make-invoice'; b.dataset.go = '1'; document.body.appendChild(b); b.click(); b.remove(); });
           if (nm && !PE.byKey(state, nm)) return resolveWalkIn(nm).then((k) => { if (!k) return; invForm.client = k; const b = document.createElement('button'); b.dataset.act = 'make-invoice'; b.dataset.go = '1'; document.body.appendChild(b); b.click(); b.remove(); });
         }
-        return run(() => { const nv = L.createInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, delivery: pendingOrder ? undefined : invForm.delivery, allowZero: !!pendingOrder || String(invForm.paying == null ? '' : invForm.paying).trim() !== '' }); if (sharedBusiness()) nv.by = myName(); return nv; }, (inv) => {
-        const po = pendingOrder && Store.orders().find((x) => x.id === pendingOrder); selected = new Set(); invForm = { client: '', paying: '', delivery: '' }; pendingOrder = null; custLock = false; go({ tab: 'sell', moreView: null });
+        return run(() => { const nv = L.createInvoice(state, { itemIds: [...selected], client: invForm.client, paying: invForm.paying, delivery: pendingOrder ? undefined : invForm.delivery, held: !pendingOrder && !!invForm.held, dueOnDelivery: invForm.dod !== false, allowZero: !!pendingOrder || String(invForm.paying == null ? '' : invForm.paying).trim() !== '' }); if (sharedBusiness()) nv.by = myName(); return nv; }, (inv) => {
+        const po = pendingOrder && Store.orders().find((x) => x.id === pendingOrder); selected = new Set(); invForm = { client: '', paying: '', delivery: '', held: false, dod: true }; pendingOrder = null; custLock = false; go({ tab: 'sell', moreView: null });
         if (po) { Store.setStatus(po.id, 'confirmed', { invoice: inv.no }).catch(() => toast(t('store.pubError'))); waOpen(po, 'ord.waConfirm', inv); pdfPrompt = inv.no; clearTimeout(pdfPromptTimer); pdfPromptTimer = setTimeout(() => { if (document.visibilityState === 'visible') showPdfPrompt(); }, 3500); }
         setTimeout(() => sheetInvoice(inv.no), 0); return t('inv.created', { no: inv.no, amount: money(inv.balance) }); }); }
       case 'customer': return sheetCustomer(id);
@@ -5745,6 +5777,11 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
       case 'return-inv': return sheetReturn(id, '');
       case 'return-item': return askCard(t('item.returnItemAsk', { id }), { danger: true, ok: t('item.returnItem') }).then((y) => { if (y) { closeSheet(); run(() => L.returnItem(state, id), t('item.returned')); } });
       case 'inv-edit': return sheetEditInv(id);
+      case 'inv-hand': return openSmall(`<h3>${t('hand.mark')}</h3><p class="muted small">${t('hand.dateAsk')}</p><input type="date" id="hand-date" value="${new Date().toISOString().slice(0, 10)}" max="${new Date().toISOString().slice(0, 10)}" style="font-size:16px;width:100%"><div class="btns"><button class="btn primary" data-act="inv-hand-ok" data-id="${esc(id)}">${t('btn.save')}</button><button class="btn" data-act="close">${t('btn.cancel')}</button></div>`, 'card');
+      case 'inv-hand-ok': { const dv = ($('#hand-date') || {}).value, d = dv ? new Date(dv + 'T12:00:00') : new Date(); try { L.markHanded(state, id, isNaN(d) ? new Date() : d); } catch (e) { return toast('⚠️ ' + errMsg(e)); } save(); closeSheet(); render(); toast(t('hand.done')); return setTimeout(() => sheetInvoice(id), 80); }
+      case 'inv-unhand': try { L.markHeld(state, id); } catch (e) { return toast('⚠️ ' + errMsg(e)); } save(); closeSheet(); render(); return setTimeout(() => sheetInvoice(id), 80);
+      case 'chk-set': { const v = invByNo(id); if (!v) return; if (t_.dataset.v === '1') L.markHanded(state, id, new Date(L.delivery(state, v).at || v.date)); else L.markHeld(state, id); save(); return render(); }
+      case 'chk-all': { uncheckedInv().forEach((v) => { L.markHanded(state, v.no, new Date(L.delivery(state, v).at || v.date)); }); save(); toast(t('chk.allDone')); return render(); }
       case 'ei-rm': eiDraft.rm.add(id); return eiRender();
       case 'ei-undo': eiDraft.rm.delete(id); return eiRender();
       case 'ei-unadd': eiDraft.add.delete(id); return eiRender();
@@ -5918,6 +5955,7 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
     if (el.dataset.place !== undefined) { L.setPlace(state, el.dataset.place, el.value); save(); return; }
     if (el.dataset.inv) { if (invFsOn) invFsPreview(); setInvStyle({ [el.dataset.inv]: el.dataset.inv === 'color' ? el.value : Number(el.value) }); const g = $('#dsgrid'); if (g) g.innerHTML = invCards(); return; }
     if (el.id === 'ei-paid' && eiDraft) { eiDraft.paid = el.value; const bx = $('#ei-sum'); if (bx) bx.innerHTML = eiSumHtml(); return; }
+    if (el.id === 'hnd' || el.id === 'dod') { if (el.id === 'hnd') invForm.held = !el.checked; else invForm.dod = el.checked; return render(); }
     if (el.id === 'client' || el.id === 'paying' || el.id === 'dlvfee') { invForm[el.name] = el.value; $('#prev').innerHTML = previewBox(); renderActionBar(); if (el.id === 'client') { const l = $('#combolist'); if (l) l.innerHTML = chipRows(el.value); const bt = document.querySelector('.combo-btn span'); if (bt) bt.textContent = L.cleanName(el.value) || t('sell.customerPick'); } }
     else if ((el.hasAttribute && el.hasAttribute('data-ret')) || el.id === 'rt-fee') retRefresh();
     else if (el.classList.contains('dq')) { dlvQ = el.value; dlvDay = ''; dlvRefresh(); }
