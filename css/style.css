@@ -1760,3 +1760,5 @@ a.btn{display:flex!important;align-items:center;justify-content:center;text-alig
 .ev-s{background:rgba(150,100,200,.25)}.ev-p{background:rgba(61,139,79,.28)}.ev-d{background:rgba(70,120,190,.28)}.ev-c{background:rgba(200,80,80,.28)}.ev-e,.ev-b,.ev-o{background:rgba(233,180,76,.25)}
 .evtag{display:inline-block;font-size:11px;border-radius:9px;padding:1px 7px;margin-left:6px;background:rgba(233,180,76,.25)}.smev b.good{color:#4caf6a}
 .smkg.sm3{grid-template-columns:1fr 1fr 1fr}
+
+.chkrow{flex-wrap:wrap}.chkrow .chkd{flex-basis:100%;display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)}.chkrow .chkd input{font-size:16px}
