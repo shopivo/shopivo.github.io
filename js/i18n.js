@@ -13,6 +13,12 @@
  */
 (function (root) {
   const EN = {
+    'hq.title': 'Are the items being handed over?',
+    'hq.sub': 'You just collected money for items that are still marked Holding.',
+    'hq.today': 'Yes, handed over today',
+    'hq.day': 'Yes, on another day',
+    'hq.no': 'Not yet',
+    'chk.on': 'Delivered on',
     'ev.sold.one': 'Sold {n} item',
     'ev.sold.other': 'Sold {n} items',
     'ev.credit': 'on credit',
@@ -893,6 +899,12 @@
   };
 
   const ES = {
+    'hq.title': '¿Se están entregando los artículos?',
+    'hq.sub': 'Acabas de cobrar por artículos que siguen marcados En espera.',
+    'hq.today': 'Sí, entregados hoy',
+    'hq.day': 'Sí, otro día',
+    'hq.no': 'Todavía no',
+    'chk.on': 'Entregado el',
     'ev.sold.one': 'Vendido {n} artículo',
     'ev.sold.other': 'Vendidos {n} artículos',
     'ev.credit': 'a crédito',

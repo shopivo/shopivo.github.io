@@ -1594,12 +1594,17 @@
       <button class="btn smwhole" data-act="sm-day" data-id="${d}">${t('sm.wholeMonth')}</button>`;
   }
 
+  function handDateCard(id) { return openSmall(`<h3>${t('hand.mark')}</h3><p class="muted small">${t('hand.dateAsk')}</p><input type="date" id="hand-date" value="${new Date().toISOString().slice(0, 10)}" max="${new Date().toISOString().slice(0, 10)}" style="font-size:16px;width:100%"><div class="btns"><button class="btn primary" data-act="inv-hand-ok" data-id="${esc(id)}">${t('btn.save')}</button><button class="btn" data-act="close">${t('btn.cancel')}</button></div>`, 'card'); }
+  // Money was just collected on something still held: a reminder question, in case the hand-over was forgotten.
+  function askHanded(no) {
+    openSmall(`<h3>${t('hq.title')}</h3><p class="muted small">${t('hq.sub')}</p><div class="btns" style="flex-direction:column"><button class="btn primary" data-act="hq-today" data-id="${esc(no)}">${t('hq.today')}</button><button class="btn" data-act="hq-day" data-id="${esc(no)}">${t('hq.day')}</button><button class="btn" data-act="hq-no" data-id="${esc(no)}">${t('hq.no')}</button></div>`, 'card', () => {});
+  }
   const uncheckedInv = () => L.unchecked(state).filter((v) => !orderOfInvoice(v.no));
   // Old purchases made before the hand-over question existed: answer once for each (until then they count as handed over on the sale day).
   function CheckDelivered() {
     const list = uncheckedInv().sort((a, b) => new Date(b.date) - new Date(a.date));
     if (!list.length) return `<p class="muted" style="text-align:center;margin:28px 0">${t('chk.none')}</p>`;
-    return `<div class="ban">${tn('chk.banner', list.length)}</div><div class="list">${list.map((v) => { const held = L.delivery(state, v).held; return `<div class="row chkrow"><div class="grow" data-act="view-inv" data-id="${v.no}"><b>${esc(v.no)} · ${esc(clabel(v.client))}</b><small>${day(v.date)} · ${tn('notif.items', Number(v.qty) || 0)} · ${money(v.total)}</small></div><div class="seg"><button class="${held ? '' : 'y'}" data-act="chk-set" data-id="${v.no}" data-v="1">${t('chk.delivered')}</button><button class="${held ? 'n' : ''}" data-act="chk-set" data-id="${v.no}" data-v="0">${t('chk.holding')}</button></div></div>`; }).join('')}</div><button class="btn primary" style="margin-top:12px" data-act="chk-all">${t('chk.all')}</button>`;
+    return `<div class="ban">${tn('chk.banner', list.length)}</div><div class="list">${list.map((v) => { const held = L.delivery(state, v).held; return `<div class="row chkrow"><div class="grow" data-act="view-inv" data-id="${v.no}"><b>${esc(v.no)} · ${esc(clabel(v.client))}</b><small>${day(v.date)} · ${tn('notif.items', Number(v.qty) || 0)} · ${money(v.total)}</small></div><div class="chkd"><span>${t('chk.on')}</span><input type="date" id="chkd-${v.no}" value="${new Date(L.delivery(state, v).at || v.date).toISOString().slice(0, 10)}" max="${new Date().toISOString().slice(0, 10)}"></div><div class="seg"><button class="${held ? '' : 'y'}" data-act="chk-set" data-id="${v.no}" data-v="1">${t('chk.delivered')}</button><button class="${held ? 'n' : ''}" data-act="chk-set" data-id="${v.no}" data-v="0">${t('chk.holding')}</button></div></div>`; }).join('')}</div><button class="btn primary" style="margin-top:12px" data-act="chk-all">${t('chk.all')}</button>`;
   }
 
   /* Settings is a list; each row opens its own page (moreView 'set-...'). The gear opens it, and closes it again. */
@@ -5229,8 +5234,11 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
       case 'pay-go': {
         const pp = payPending; if (!pp || pp.id !== id) return; payPending = null; closeSheet();
         try { const inv = L.recordPayment(state, id, pp.amt, pp.date); if (sharedBusiness()) inv.by = myName(); save(); tidyPhotos(); prefetchPdf(inv.no, true);   // the new invoice's PDF is drawn right now (both languages), so Send answers at once
-          toast(t('pay.saved', { no: inv.no })); pageStack = pageStack.filter((p) => p.key !== 'pay|' + id && p.key !== 'invoice|' + id); render(); if (payOrd && Store.orders().some((x) => x.id === payOrd)) { const back = payOrd; payOrd = ''; return sheetOrder(back); } return sheetInvoice(inv.no); } catch (e) { return toast('⚠️ ' + errMsg(e)); }
+          toast(t('pay.saved', { no: inv.no })); pageStack = pageStack.filter((p) => p.key !== 'pay|' + id && p.key !== 'invoice|' + id); render(); if (payOrd && Store.orders().some((x) => x.id === payOrd)) { const back = payOrd; payOrd = ''; return sheetOrder(back); } if (L.delivery(state, inv).held && !orderOfInvoice(inv.no)) { setTimeout(() => askHanded(inv.no), 150); return; } return sheetInvoice(inv.no); } catch (e) { return toast('⚠️ ' + errMsg(e)); }
       }
+      case 'hq-today': { closeSheet(); try { L.markHanded(state, id, new Date()); } catch (e) { return toast('⚠️ ' + errMsg(e)); } save(); render(); toast(t('hand.done')); return setTimeout(() => sheetInvoice(id), 80); }
+      case 'hq-day': closeSheet(); return setTimeout(() => handDateCard(id), 80);
+      case 'hq-no': closeSheet(); return setTimeout(() => sheetInvoice(id), 80);
       case 'free-thumbs': { const n = Number(t_.dataset.n) || 0; return askCard(t('about.thumbsAsk', { n, mb: t_.dataset.mb })).then((y) => { if (!y) return; return PUI.removeOldThumbs().then((r) => { toast(t('about.freed', { mb: fmtBytes(r.bytes) })); fillAbout(); }); }); }
       case 'free-space': { const n = Number(t_.dataset.n) || 0; return askCard(t('about.freeAsk', { n, mb: t_.dataset.mb })).then((y) => { if (!y) return; return PUI.freeOriginals().then((r) => { toast(t('about.freed', { mb: fmtBytes(r.bytes) })); fillAbout(); }); }); }
       case 'set-custlang': setPref('custLangV2', id); closeSheet(); return render();
@@ -5777,10 +5785,10 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
       case 'return-inv': return sheetReturn(id, '');
       case 'return-item': return askCard(t('item.returnItemAsk', { id }), { danger: true, ok: t('item.returnItem') }).then((y) => { if (y) { closeSheet(); run(() => L.returnItem(state, id), t('item.returned')); } });
       case 'inv-edit': return sheetEditInv(id);
-      case 'inv-hand': return openSmall(`<h3>${t('hand.mark')}</h3><p class="muted small">${t('hand.dateAsk')}</p><input type="date" id="hand-date" value="${new Date().toISOString().slice(0, 10)}" max="${new Date().toISOString().slice(0, 10)}" style="font-size:16px;width:100%"><div class="btns"><button class="btn primary" data-act="inv-hand-ok" data-id="${esc(id)}">${t('btn.save')}</button><button class="btn" data-act="close">${t('btn.cancel')}</button></div>`, 'card');
+      case 'inv-hand': return handDateCard(id);
       case 'inv-hand-ok': { const dv = ($('#hand-date') || {}).value, d = dv ? new Date(dv + 'T12:00:00') : new Date(); try { L.markHanded(state, id, isNaN(d) ? new Date() : d); } catch (e) { return toast('⚠️ ' + errMsg(e)); } save(); closeSheet(); render(); toast(t('hand.done')); return setTimeout(() => sheetInvoice(id), 80); }
       case 'inv-unhand': try { L.markHeld(state, id); } catch (e) { return toast('⚠️ ' + errMsg(e)); } save(); closeSheet(); render(); return setTimeout(() => sheetInvoice(id), 80);
-      case 'chk-set': { const v = invByNo(id); if (!v) return; if (t_.dataset.v === '1') L.markHanded(state, id, new Date(L.delivery(state, v).at || v.date)); else L.markHeld(state, id); save(); return render(); }
+      case 'chk-set': { const v = invByNo(id); if (!v) return; if (t_.dataset.v === '1') { const dv = ($('#chkd-' + id) || {}).value, d = dv ? new Date(dv + 'T12:00:00') : new Date(L.delivery(state, v).at || v.date); L.markHanded(state, id, isNaN(d) ? new Date(v.date) : d); } else L.markHeld(state, id); save(); return render(); }
       case 'chk-all': { uncheckedInv().forEach((v) => { L.markHanded(state, v.no, new Date(L.delivery(state, v).at || v.date)); }); save(); toast(t('chk.allDone')); return render(); }
       case 'ei-rm': eiDraft.rm.add(id); return eiRender();
       case 'ei-undo': eiDraft.rm.delete(id); return eiRender();
@@ -6206,7 +6214,7 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
   const tidyPhotos = debounce(() => { PUI.cleanup(); PUI.sweep(photoKeep()); }, 2500);
   wordList();
   Store.init({ state: () => state, bizName, refresh: () => { const top = pageStack[pageStack.length - 1]; if (top && top.key === 'store' && !$('#sheet').hidden) { const sc = $('#sheet').scrollTop; reopening = true; try { top.open(); } finally { reopening = false; } $('#sheet').scrollTop = sc; } },
-    onOrders: () => { renderTools(); try { const h = dset().home; if (h && window.Store) Store.measure(h); } catch (e) { /* later */ } const top = pageStack[pageStack.length - 1]; if (!$('#sheet').hidden && top && top.key.startsWith('order|')) { reopening = true; try { top.open(); } finally { reopening = false; } } else if ($('#sheet').hidden && (tab === 'sell' || (tab === 'more' && (moreView === 'orders' || moreView === 'deliveries')))) render(); else if (!$('#sheet').hidden) ordDirty = true; } });
+    onOrders: () => { renderTools(); if (tab === 'more' && /^summary-/.test(moreView || '')) render(); try { const h = dset().home; if (h && window.Store) Store.measure(h); } catch (e) { /* later */ } const top = pageStack[pageStack.length - 1]; if (!$('#sheet').hidden && top && top.key.startsWith('order|')) { reopening = true; try { top.open(); } finally { reopening = false; } } else if ($('#sheet').hidden && (tab === 'sell' || (tab === 'more' && (moreView === 'orders' || moreView === 'deliveries')))) render(); else if (!$('#sheet').hidden) ordDirty = true; } });
   if (window.PhotoSync) PhotoSync.init({ state: () => state });
   PUI.init({ state: () => state, save, render, toast, esc, bl, openSheet, openSmall, closeSheet, confirm: (m) => window.confirm(m), sync: () => syncHistory(), invMoney: (n) => invMoney(n), invoiceLang: () => invoiceLang(), shareLang, tagHTML });
   Cloud.init({
