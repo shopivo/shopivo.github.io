@@ -1276,7 +1276,7 @@
       return `<div class="blr${v0.void ? ' cl' : ''}" role="button" tabindex="0" data-act="view-inv" data-id="${v0.no}"><i class="stripe" style="background:${col}"></i>
         <span class="ring" style="background:conic-gradient(${col} ${(v0.void ? 100 : paidPct) * 3.6}deg,color-mix(in srgb,var(--line) 80%,transparent) 0)"><b>${v0.void ? '↩' : v0.updatedBy ? '↻' : paidPct + '%'}</b></span>
         <div class="mid"><div class="nm">${esc(v0.no)} · ${esc(clabel(v0.client))}</div><div class="sub idesc">${esc(desc)}</div><div class="itags">${tags.map((x) => `<span>${x}</span>`).join('')}</div></div>
-        <div class="rt"><b class="ist s-${st}">${invStLabel(st)}</b>${v.balance > 0 && !v0.updatedBy ? `<small class="owes">${t('il.owes', { amt: fmt2(v.balance) })}</small>` : ''}<small class="invt${v0.void ? ' x' : ''}">${money(v.total)}</small></div></div>`; }).join('');
+        <div class="rt"><b class="ist s-${st}">${invStLabel(st)}</b>${v.balance > 0 && !v0.updatedBy ? `<small class="owes">${t('il.owes', { amt: fmt2(v.balance) })}</small>` : ''}<small class="invt${v0.void ? ' x' : ''}">${money(v.total)}</small>${(() => { const ei = L.editInfo(state, v0.no); return ei.ok ? `<button class="ed-btn sm" data-act="inv-edit" data-id="${v0.no}">✎ ${t('ei.short', { n: ei.daysLeft })}</button>` : ''; })()}</div></div>`; }).join('');
   }
   // the Money table: its title row sticks under the app bar while the page scrolls, and slides sideways together with the rows
   const syncAppbarH = () => { const h = document.querySelector('.appbar'); if (h) document.documentElement.style.setProperty('--ah', h.getBoundingClientRect().height + 'px'); };
