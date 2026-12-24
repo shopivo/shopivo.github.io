@@ -52,7 +52,7 @@
   // Balances still owed whose due date is running (an order not yet delivered has no running date).
   const started = (v) => !(Object.prototype.hasOwnProperty.call(v, 'dueStart') && !v.dueStart);
   const dueInvoices = (s) => s.invoices.filter((v) => live(v) && !v.updatedBy && num(v.balance) > 0.004 && v.due && started(v));
-  const dayKey = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  const dayKey = (d) => !d ? 0 : d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 
   S.month = (s, y, m, now) => {
     now = now || new Date();
@@ -97,7 +97,7 @@
   const Lg = () => root.Logic || require('./logic.js');
   S.events = (s, extra) => {
     const L = Lg(), out = [], push = (at, kind, o) => { const d = dt(at); if (d) out.push(Object.assign({ at: d, kind }, o)); };
-    s.invoices.forEach((v0) => {
+    (s.invoices || []).forEach((v0) => { try {
       const v = v0.void && v0.void.was ? Object.assign({}, v0, v0.void.was, { void: v0.void }) : v0;   // a cancelled invoice keeps what it was, so its day still shows it
       if (!v.ref) {
         const dl = L.delivery(s, v);
@@ -106,8 +106,8 @@
       } else if (num(v.amountPaid) > 0) push(v.date, 'paid', { no: v.no, ref: v.ref, client: v.client, paid: r2(v.amountPaid), off: !v.void && !v.updatedBy && num(v.balance) <= 0.004 });
       (Array.isArray(v.edits) ? v.edits : []).forEach((e) => push(e.date, 'corrected', { no: v.no, client: v.client }));
       if (v.void && v.void.date) push(v.void.date, v.void.kind === 'returned' ? 'returned' : 'cancelled', { no: v.no, client: v.client, total: r2(v.total) });
-    });
-    s.batches.forEach((b) => { push(b.datePurchased, 'ordered', { id: b.id, store: b.store, count: num(b.count), total: r2(expOf(b)) }); if (b.dateReceived) push(b.dateReceived, 'received', { id: b.id, store: b.store, count: num(b.count) }); });
+    } catch (e) { /* one odd invoice must not hide the rest */ } });
+    (s.batches || []).forEach((b) => { push(b.datePurchased, 'ordered', { id: b.id, store: b.store, count: num(b.count), total: r2(expOf(b)) }); if (b.dateReceived) push(b.dateReceived, 'received', { id: b.id, store: b.store, count: num(b.count) }); });
     (s.orders || []).filter((o) => !o.adopted).forEach((o) => {
       push(o.createdAt, 'order', { id: o.id, code: o.code, client: o.client, qty: (o.rows || []).length });
       (o.payments || []).forEach((p) => { if (num(p.amount) > 0) push(p.date || p.at, 'deposit', { id: o.id, code: o.code, client: o.client, amount: r2(p.amount) }); });
