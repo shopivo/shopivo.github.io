@@ -1745,3 +1745,5 @@ a.btn{display:flex!important;align-items:center;justify-content:center;text-alig
 .eipick .eipk{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:inherit;text-align:left}.eipick .eipk .txt{flex:1;min-width:0}
 .eilock,.eilockn{border:1px solid var(--line);border-radius:14px;padding:12px;color:var(--mute);font-size:13px;margin:8px 0}.eibtn{border:2px solid var(--warn,#e9b44c)!important;color:var(--warn,#e9b44c)}.eibtn small{opacity:.8;font-weight:400}
 .eisx .txt b,.eisx .txt small{display:block}
+
+.c2-top .c2-act{display:flex;align-items:center;gap:8px}.ed-btn{border:2px solid var(--warn,#e9b44c);color:var(--warn,#e9b44c);background:transparent;border-radius:22px;padding:6px 12px;font-weight:700;font-size:14px;min-height:0}.cp-inv.cv2.edt{box-shadow:inset 4px 0 0 var(--warn,#e9b44c)}
