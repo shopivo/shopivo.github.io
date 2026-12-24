@@ -3448,6 +3448,32 @@
   const invByNo = (no) => state.invoices.find((x) => x.no === no) || (() => { const o = MO.preByNo(state, no); return o ? MO.preInvoice(state, o) : null; })();
   // Due line: 'Balance due on delivery' for anything that has not been handed over yet (online orders, My orders), otherwise the date.
   const dueOnDelivery = (v) => { if (!v || v.updatedBy || v.void) return false; if (v.dueOn === 'delivery') return true; if (!(Number(v.balance) > 0.004)) return false; if (!L.dueStarted(v)) return true; const o = orderOfInvoice(v.no); return !!(o && o.status === 'confirmed' && toHand(o).length); };
+  // Edit an invoice (newest of its purchase, first 7 days): fix the amount paid, remove items, or add items from stock (not on an invoice that already took a later payment)
+  let eiDraft = null;
+  function eiSumHtml() {
+    const d = eiDraft, p = L.editPreview(state, d.no, { paidTotal: d.paid, removeIds: [...d.rm], addIds: [...d.add] });
+    return `<div class="sumbox"><div><span>${t('ei.newTotal')}</span><span>${money(p.total)}</span></div>${p.prev ? `<div><span>${t('prev.prev')}</span><span>${money(p.prev)}</span></div>` : ''}<div><span>${t('ei.paidSo')}</span><span>${money(p.paidAll)}</span></div><div class="t"><span>${t('prev.owingAfter')}</span><span>${money(p.balance)}</span></div>${p.tip ? `<div class="good"><span>${t('prev.tip')}</span><span>${money(p.tip)}</span></div>` : ''}</div>${p.errors.length ? `<div class="err">${esc(t('err.' + p.errors[0]))}</div>` : ''}`;
+  }
+  function eiRender() {
+    const d = eiDraft, inv = state.invoices.find((v) => v.no === d.no), info = L.editInfo(state, d.no);
+    if (!inv || !info.ok) { closeSheet(); return toast('⚠️ ' + t('err.' + (info.why || 'noInvoice'))); }
+    const mine = state.items.filter((i) => i.invoice === d.no), row = (i, off, added) => `<div class="it ${off ? 'gone' : ''} ${added ? 'added' : ''}"><div class="main">${PUI.thumb(i)}<div class="txt"><b>${esc(dn(i)) || ''}</b><small>${i.id}${i.size ? ' · ' + esc(szLabel(i.size)) : ''}${off ? ' · ' + t('ei.removed') : added ? ' · ' + t('ei.added') : ''}</small></div></div><b>${money(L.effectivePrice(i))}</b><button type="button" class="x" data-act="${off ? 'ei-undo' : added ? 'ei-unadd' : 'ei-rm'}" data-id="${i.id}" aria-label="${off ? t('ei.undo') : t('btn.delete')}">${off ? '↺' : '✕'}</button></div>`;
+    const avail = state.items.filter((i) => !d.add.has(i.id) && !L.isLocked(i) && !i.reservedFor && !i.invoice && String(i.desc || '').trim() && L.effectivePrice(i) > 0 && !(i.status === 'Paid' || i.status === 'Owing')).slice(0, 60);
+    const body = `<div class="sx eisx"><h3>${t('ei.title', { no: esc(d.no) })}</h3><p class="muted small">${esc(clabel(inv.client))} · ${tn('ei.left', info.daysLeft)}</p>
+      <div class="card">${mine.map((i) => row(i, d.rm.has(i.id), false)).join('')}${[...d.add].map((id) => state.items.find((x) => x.id === id)).filter(Boolean).map((i) => row(i, false, true)).join('')}</div>
+      ${info.canAdd ? (d.pick ? `<div class="card eipick"><div class="muted small" style="padding:8px 12px">${t('ei.pickHint')}</div>${avail.length ? avail.map((i) => `<button type="button" class="eipk" data-act="ei-add" data-id="${i.id}">${PUI.thumb(i)}<span class="txt"><b>${esc(dn(i)) || ''}</b><small>${i.id}${i.size ? ' · ' + esc(szLabel(i.size)) : ''}</small></span><b>${money(L.effectivePrice(i))}</b></button>`).join('') : `<div class="muted small" style="padding:10px 12px">${t('ei.stockNone')}</div>`}<button type="button" class="btn slim" data-act="ei-pick">${t('btn.close')}</button></div>` : `<button type="button" class="qsadd" data-act="ei-pick">＋ ${t('ei.addStock')}</button>`) : `<div class="eilock">🔒 ${t('ei.addLock')}</div>`}
+      <label class="lbl" for="ei-paid">${inv.previouslyPaid > 0 ? t('ei.paidAll') : t('ei.paid')}</label><div class="payrow"><div class="in"><span>TT$</span><input id="ei-paid" type="text" inputmode="decimal" value="${esc(d.paid)}" placeholder="0.00"></div></div>
+      <div id="ei-sum">${eiSumHtml()}</div><p class="muted small">${t('ei.note')}</p>
+      <div class="b22"><button class="btn" data-act="close">${t('btn.cancel')}</button><button class="btn primary" data-act="ei-save">${t('ei.save')}</button></div></div>`;
+    openSheet(body, null, 'sheet');
+  }
+  function sheetEditInv(no) {
+    const inv = state.invoices.find((v) => v.no === no), info = L.editInfo(state, no); if (!inv) return;
+    if (!info.ok) return toast('⚠️ ' + t('err.' + info.why));
+    eiDraft = { no, rm: new Set(), add: new Set(), paid: String(L.r2(num0(inv.previouslyPaid) + num0(inv.amountPaid))), pick: false };
+    eiRender();
+  }
+  const num0 = (v) => Number(v) || 0;
   function sheetInvoice(no, swap) { const v00 = invByNo(no), rgPrev = I.useRegion(v00 ? clientRegion(v00.client) : ''); try { return sheetInvoice0(no, swap); } finally { I.useRegion(rgPrev); } }
   function sheetInvoice0(no, swap) {   // swap: show this invoice in place of the one on screen (the payment history rows do this)
     const v0 = invByNo(no); if (!v0) return;
@@ -3475,7 +3501,7 @@
       ${isLatest && !v0.void && !L.dueStarted(v) && !orderOfInvoice(v0.no) && v.balance > 0.004 ? `<div class="hdue"><p class="muted small">${t('ih.onDeliveryNote')}</p><div class="hdbtns"><button class="btn primary" data-act="inv-handed" data-id="${v.no}" data-how="delivery">${t('mo.delivered')}</button><button class="btn primary" data-act="inv-handed" data-id="${v.no}" data-how="pickup">${t('mo.pickedUp')}</button></div></div>` : ''}
       ${hist}${thumbs}${spotRow}
       ${(() => { const who = esc(clabel(v.client || '')), k = autoActive() ? knownLang(v.no, v.client) : invoiceLang(); return `<p class="muted small sendnote">${autoActive() ? (k ? t('inv.sendAuto', { lang: I.LANGS[k]['lang.name'], who }) : t('inv.sendAsk', { who })) : t('inv.sendFixed', { lang: I.LANGS[k]['lang.name'] })}</p>`; })()}<div class="b22"><button class="btn primary" data-act="share-pdf" data-id="${v.no}">${t('invUI.shareBtn')}</button><button class="btn primary" data-act="download-pdf" data-id="${v.no}">${t('invUI.download')}</button>
-      ${(() => { const rr = isLatest && !v0.void && state.items.some((x) => x.invoice === v.no), cc = isLatest && !v0.void; return (rr ? `<button class="btn rs ${cc ? '' : 'span2'}" data-act="return-open" data-id="${v.no}">↩ ${t('ret.btn')}</button>` : '') + (cc ? `<button class="btn rs ${rr ? '' : 'span2'}" data-act="del-inv" data-id="${v.no}">${t('invUI.cancel')}</button>` : ''); })()}${v.void && v.void.kind === 'cancelled' && v.void.items ? `<button class="btn primary span2" data-act="inv-restore" data-id="${v.no}">↺ ${t('inv.restore')}</button>` : ''}<button class="btn slim span2" data-act="close">${t('btn.close')}</button></div>`, null, true);
+      ${(() => { const ei = isLatest && !v0.void ? L.editInfo(state, v0.no) : null; return ei && ei.ok ? `<button class="btn rs span2 eibtn" data-act="inv-edit" data-id="${v0.no}">✎ ${t('ei.btn')} <small>· ${tn('ei.left', ei.daysLeft)}</small></button>` : (isLatest && !v0.void ? `<p class="muted small span2 eilockn">🔒 ${t('ei.locked')}</p>` : ''); })()}${(() => { const rr = isLatest && !v0.void && state.items.some((x) => x.invoice === v.no), cc = isLatest && !v0.void; return (rr ? `<button class="btn rs ${cc ? '' : 'span2'}" data-act="return-open" data-id="${v.no}">↩ ${t('ret.btn')}</button>` : '') + (cc ? `<button class="btn rs ${rr ? '' : 'span2'}" data-act="del-inv" data-id="${v.no}">${t('invUI.cancel')}</button>` : ''); })()}${v.void && v.void.kind === 'cancelled' && v.void.items ? `<button class="btn primary span2" data-act="inv-restore" data-id="${v.no}">↺ ${t('inv.restore')}</button>` : ''}<button class="btn slim span2" data-act="close">${t('btn.close')}</button></div>`, null, true);
     const sheetInv = document.querySelector('#sheet .inv'); if (sheetInv) sheetInv.style.minHeight = Math.round(sheetInv.offsetWidth * 1.4142) + 'px';   // A4 portrait like the picture
     setTimeout(() => { if (!$('#sheet').hidden && $('#sheet .inv')) prefetchPdf(v.no); }, 600);   // build the PDF now, so Share answers the tap at once
   }
@@ -5717,6 +5743,13 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
       case 'view-inv': { let n = invByNo(id), g = 0; while (n && n.updatedBy && g++ < 50) { const nx = state.invoices.find((x) => x.no === n.updatedBy); if (!nx || nx === n) break; n = nx; } return sheetInvoice(n ? n.no : id); }   // always opens the latest invoice; older ones are in its history
       case 'return-inv': return sheetReturn(id, '');
       case 'return-item': return askCard(t('item.returnItemAsk', { id }), { danger: true, ok: t('item.returnItem') }).then((y) => { if (y) { closeSheet(); run(() => L.returnItem(state, id), t('item.returned')); } });
+      case 'inv-edit': return sheetEditInv(id);
+      case 'ei-rm': eiDraft.rm.add(id); return eiRender();
+      case 'ei-undo': eiDraft.rm.delete(id); return eiRender();
+      case 'ei-unadd': eiDraft.add.delete(id); return eiRender();
+      case 'ei-pick': eiDraft.pick = !eiDraft.pick; return eiRender();
+      case 'ei-add': eiDraft.add.add(id); eiDraft.pick = false; return eiRender();
+      case 'ei-save': { const d = eiDraft; try { L.editInvoice(state, d.no, { paidTotal: d.paid, removeIds: [...d.rm], addIds: [...d.add] }); save(); tidyPhotos(); closeSheet(); toast(t('ei.saved')); render(); sheetInvoice(d.no); } catch (e) { toast('⚠️ ' + t('err.' + ((e && e.code) || 'noInvoice'))); } return; }
       case 'inv-restore': return askCard(t('inv.restoreDesc'), { title: t('inv.restoreTitle'), ok: t('inv.restore'), no: t('inv.keep') }).then((y) => { if (!y) return; try { L.restoreInvoice(state, id); save(); closeSheet(); toast(t('inv.restored')); render(); } catch (e) { toast('⚠️ ' + t(e && e.code === 'restoreTaken' ? 'inv.restoreTaken' : 'inv.restoreFail')); } });
       case 'del-inv': return askCard(t('inv.cancelDesc'), { title: t('inv.cancelTitle'), danger: true, ok: t('invUI.cancel'), no: t('inv.keep') }).then((y) => { if (!y) return; try { const pu = L.purchaseOf(state, id); if (pu && pu.items.length) L.returnItems(state, id, pu.items.map((x) => x.id), new Date(), 'cancelled'); voidCouponFor(id); save(); tidyPhotos(); toast(t('inv.cancelled', { id })); } catch (e) { return toast('⚠️ ' + errMsg(e)); } dropPages('invoice|' + id); render(); });
       case 'print': return window.print();
@@ -5883,6 +5916,7 @@ const NAV_ICON = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" st
     if (el.id === 'pay-amt') { payUpdate(); return; }
     if (el.dataset.place !== undefined) { L.setPlace(state, el.dataset.place, el.value); save(); return; }
     if (el.dataset.inv) { if (invFsOn) invFsPreview(); setInvStyle({ [el.dataset.inv]: el.dataset.inv === 'color' ? el.value : Number(el.value) }); const g = $('#dsgrid'); if (g) g.innerHTML = invCards(); return; }
+    if (el.id === 'ei-paid' && eiDraft) { eiDraft.paid = el.value; const bx = $('#ei-sum'); if (bx) bx.innerHTML = eiSumHtml(); return; }
     if (el.id === 'client' || el.id === 'paying' || el.id === 'dlvfee') { invForm[el.name] = el.value; $('#prev').innerHTML = previewBox(); renderActionBar(); if (el.id === 'client') { const l = $('#combolist'); if (l) l.innerHTML = chipRows(el.value); const bt = document.querySelector('.combo-btn span'); if (bt) bt.textContent = L.cleanName(el.value) || t('sell.customerPick'); } }
     else if ((el.hasAttribute && el.hasAttribute('data-ret')) || el.id === 'rt-fee') retRefresh();
     else if (el.classList.contains('dq')) { dlvQ = el.value; dlvDay = ''; dlvRefresh(); }
